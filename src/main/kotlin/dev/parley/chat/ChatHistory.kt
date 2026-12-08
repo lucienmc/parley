@@ -27,7 +27,10 @@ object ChatHistory {
     private var savedAt = 0L
 
     fun register() {
-        ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> save() }
+        ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
+            save()
+            Speakers.save()
+        }
     }
 
     /** A line was added: saved at the next turn. */

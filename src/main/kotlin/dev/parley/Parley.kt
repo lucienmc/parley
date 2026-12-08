@@ -4,6 +4,7 @@ import dev.pane.PopupMenu
 import dev.parley.chat.ActionBarLines
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.ChatHistory
+import dev.parley.chat.Speakers
 import dev.parley.chat.ChatLine
 import dev.parley.chat.DmAlerts
 import dev.parley.chat.DmHistory
@@ -134,8 +135,12 @@ object Parley : ClientModInitializer {
             DmAlerts.tick()
             Players.tick(mc)
             ChatHistory.tick(System.currentTimeMillis())
+            Speakers.tick(System.currentTimeMillis())
         }
-        ClientLifecycleEvents.CLIENT_STOPPING.register { ChatHistory.saveNow() }
+        ClientLifecycleEvents.CLIENT_STOPPING.register {
+            ChatHistory.saveNow()
+            Speakers.save()
+        }
     }
 
     /** Whether a line, formatting stripped, is one Parley must not take for a player's. */

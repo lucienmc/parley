@@ -1,13 +1,27 @@
 package dev.parley.chat
 
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import dev.parley.Parley
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+
 /**
  * Who speaks what, from what the local model said their messages were in: which of a player's messages are worth
  * translating as they come. Someone who writes the game's language is checked again now and then only; a short line
- * or one that plainly reads as English isn't sent at all. For this session.
+ * or one that plainly reads as English isn't sent at all. Kept between sessions, for every account (speakers.json).
  */
 object Speakers {
-    /** Per player (lowercased), how many of their messages were in each language. */
-    private val heard = HashMap<String, HashMap<String, Int>>()
+    /** Per player (lowercased), how many of their messages were in each language; read on first use. */
+    private val heard: HashMap<String, HashMap<String, Int>> by lazy(::load)
+
+    private var dirty = false
+    private var savedAt = 0L
+    private const val SAVE_MS = 30_000L
+
+    /** A player's counts stop at this: halved past it, so someone who changes language is followed. */
+    private const val MAX_COUNT = 40
 
     /** Per player, their messages let through untranslated since the last one checked. */
     private val skipped = HashMap<String, Int>()
@@ -22,6 +36,44 @@ object Speakers {
     fun heard(name: String, lang: String) {
         val counts = heard.getOrPut(name.lowercase()) { HashMap() }
         counts.merge(lang.lowercase(), 1, Int::plus)
+        if (counts.values.sum() > MAX_COUNT) {
+            counts.replaceAll { _, n -> n / 2 }
+            counts.values.removeIf { it == 0 }
+        }
+        dirty = true
+    }
+
+    private fun path(): Path? = runCatching { Parley.dataRoot.resolve(FILE) }.getOrNull()
+
+    private fun load(): HashMap<String, HashMap<String, Int>> {
+        val path = path()
+        if (path == null || !Files.exists(path)) return HashMap()
+        return try {
+            Gson().fromJson(Files.readString(path), object : TypeToken<HashMap<String, HashMap<String, Int>>>() {}.type) ?: HashMap()
+        } catch (e: Exception) {
+            Parley.LOG.warn("Could not read {}: {}", path, e.toString())
+            HashMap()
+        }
+    }
+
+    fun tick(now: Long) {
+        if (dirty && now - savedAt > SAVE_MS) save()
+    }
+
+    /** Written if anything changed since. */
+    fun save() {
+        if (!dirty) return
+        val path = path() ?: return
+        dirty = false
+        savedAt = System.currentTimeMillis()
+        try {
+            Files.createDirectories(path.parent)
+            val tmp = path.resolveSibling("$FILE.tmp")
+            Files.writeString(tmp, Gson().toJson(heard))
+            Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (e: Exception) {
+            Parley.LOG.warn("Could not save {}: {}", path, e.toString())
+        }
     }
 
     /** Their language, once enough of their messages agree; null before. */
@@ -54,6 +106,7 @@ object Speakers {
     /** Whether it plainly reads as English: a third of its words among the commonest. */
     internal fun reads(words: List<String>): Boolean = words.size >= 3 && words.count { it in COMMON } * 3 >= words.size
 
+    private const val FILE = "speakers.json"
     private const val MIN_LETTERS = 4
     private val WORD = Regex("""[\p{L}']+""")
 
