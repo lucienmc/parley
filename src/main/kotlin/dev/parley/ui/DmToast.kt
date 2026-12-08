@@ -1,8 +1,8 @@
 package dev.parley.ui
 
-import dev.uikit.Icon
-import dev.uikit.Slots
-import dev.uikit.Theme
+import dev.pane.Icon
+import dev.pane.Slots
+import dev.pane.Theme
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.toasts.Toast
 import net.minecraft.client.gui.components.toasts.ToastComponent

@@ -1,7 +1,7 @@
 package dev.parley.ui
 
+import dev.pane.Theme
 import dev.parley.chat.Players
-import dev.uikit.Theme
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component

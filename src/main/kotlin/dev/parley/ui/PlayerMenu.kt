@@ -1,9 +1,9 @@
 package dev.parley.ui
 
+import dev.pane.PopupMenu
 import dev.parley.Parley
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Notes
-import dev.uikit.PopupMenu
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.ChatScreen
 

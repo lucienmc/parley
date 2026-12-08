@@ -1,11 +1,11 @@
 package dev.parley.ui
 
 import com.mojang.blaze3d.systems.RenderSystem
+import dev.pane.Slots
+import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.chat.ChatLine
 import dev.parley.chat.DmTabs
-import dev.uikit.Slots
-import dev.uikit.Theme
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -86,7 +86,7 @@ object DmFeed {
             val lines: List<FormattedCharSequence> = c.bodies.flatMap { font.split(it, width - INDENT - PAD) }.takeLast(BODY_LINES)
             val h = PAD + 9 + 2 + lines.size * 9 + PAD - 1
             val top = bottom - h
-            val accent = NameColors.tab(c.name) ?: 0xFF5865F2.toInt()
+            val accent = NameColors.tab(c.name) ?: Theme.ACCENT
             g.fill(0, top, width, bottom, ((0xD8 * fade).toInt() shl 24) or 0x111214)
             g.fill(0, top, 2, bottom, Theme.alpha(accent, alpha))
 

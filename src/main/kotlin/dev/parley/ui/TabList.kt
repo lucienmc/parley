@@ -1,8 +1,8 @@
 package dev.parley.ui
 
+import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.chat.DmTabs
-import dev.uikit.Theme
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics

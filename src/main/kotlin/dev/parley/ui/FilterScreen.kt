@@ -1,5 +1,6 @@
 package dev.parley.ui
 
+import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.ParleyConfig
 import dev.parley.chat.ActionBarLines
@@ -7,7 +8,6 @@ import dev.parley.chat.ChatAccess
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.ChatLine
 import dev.parley.chat.FilterSuggest
-import dev.uikit.Theme
 import net.minecraft.ChatFormatting
 import net.minecraft.client.GuiMessage
 import net.minecraft.client.Minecraft

@@ -10,7 +10,7 @@ import dev.parley.ui.ChatPeek;
 import dev.parley.ui.ChatTabBar;
 import dev.parley.ui.FilterScreen;
 import dev.parley.ui.MembersPanel;
-import dev.uikit.PopupMenu;
+import dev.pane.PopupMenu;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;

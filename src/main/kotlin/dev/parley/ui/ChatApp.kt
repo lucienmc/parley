@@ -1,5 +1,9 @@
 package dev.parley.ui
 
+import dev.pane.Ask
+import dev.pane.PopupMenu
+import dev.pane.Slots
+import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.ParleyConfig
 import dev.parley.chat.ActionBarLines
@@ -12,10 +16,6 @@ import dev.parley.chat.DmTabs
 import dev.parley.chat.FilterSuggest
 import dev.parley.chat.ServerSenders
 import dev.parley.chat.Translate
-import dev.uikit.Ask
-import dev.uikit.PopupMenu
-import dev.uikit.Slots
-import dev.uikit.Theme
 import net.minecraft.ChatFormatting
 import net.minecraft.client.GuiMessage
 import net.minecraft.client.GuiMessageTag
@@ -300,7 +300,7 @@ object ChatApp {
 
     /** The message, followed by "(x2)" if it came twice in a row. */
     /** The DMs' color, in the compact chat. */
-    private const val DM_COLOR = 0xFFC17BFF.toInt()
+    private const val DM_COLOR = Theme.DM
 
     /**
      * A DM as a compact line: "Bob ✉ hi" received, "✉ Bob: hi" sent, the name in its color (or nick), without the
@@ -530,7 +530,7 @@ object ChatApp {
     }
 
     private fun header(g: GuiGraphics, font: Font, x0: Int, x1: Int, tab: DmTabs.Tab?, mx: Int, my: Int) {
-        g.fill(x0, HEADER - 1, x1, HEADER, 0xFF2C2C33.toInt())
+        g.fill(x0, HEADER - 1, x1, HEADER, Theme.TRACK)
         var x = x0 + 8
         if (tab != null && !tab.isCustom) {
             g.drawString(font, "@", x, 5, Theme.FAINT, false)
@@ -546,7 +546,7 @@ object ChatApp {
         }
         val box = search ?: return
         val (sx0, sy0, sx1, sy1) = searchBox(x1)
-        if (searchFocused) g.fill(sx0 - 1, sy0 - 1, sx1 + 1, sy1 + 1, 0xFF5865F2.toInt())
+        if (searchFocused) g.fill(sx0 - 1, sy0 - 1, sx1 + 1, sy1 + 1, Theme.ACCENT)
         g.fill(sx0, sy0, sx1, sy1, 0xFF1A1B1E.toInt())
         box.x = sx0 + 4
         box.y = sy0 + 2

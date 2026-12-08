@@ -1,5 +1,6 @@
 package dev.parley
 
+import dev.pane.PopupMenu
 import dev.parley.chat.ActionBarLines
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.ChatHistory
@@ -12,7 +13,6 @@ import dev.parley.chat.Replacements
 import dev.parley.ui.ChatApp
 import dev.parley.ui.ChatTabBar
 import dev.parley.ui.DmFeed
-import dev.uikit.PopupMenu
 import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents

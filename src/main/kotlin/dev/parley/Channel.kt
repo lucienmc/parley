@@ -1,6 +1,6 @@
 package dev.parley
 
-import dev.uikit.PopupMenu
+import dev.pane.PopupMenu
 
 /**
  * A channel another mod adds between the config's channels and Spam, as Skynet's # Arena: the lines it [owns]

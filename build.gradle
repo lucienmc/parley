@@ -19,8 +19,8 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     modImplementation "net.fabricmc:fabric-language-kotlin:${project.fabric_kotlin_version}"
 
-    implementation project(path: ':uikit', configuration: 'namedElements')
-    include project(':uikit')
+    implementation project(path: ':pane', configuration: 'namedElements')
+    include project(':pane')
 
     // DM history, per account
     include implementation("org.xerial:sqlite-jdbc:3.46.1.3")

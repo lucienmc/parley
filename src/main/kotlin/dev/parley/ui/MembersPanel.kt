@@ -1,13 +1,13 @@
 package dev.parley.ui
 
 import com.mojang.blaze3d.systems.RenderSystem
+import dev.pane.PopupMenu
+import dev.pane.Slots
+import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Notes
 import dev.parley.chat.Players
-import dev.uikit.PopupMenu
-import dev.uikit.Slots
-import dev.uikit.Theme
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -189,11 +189,11 @@ object MembersPanel {
         g.pose().pushPose()
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
         g.fill(x, 0, width, bottom, 0xE0141417.toInt())
-        g.fill(x - 1, 0, x, bottom, 0xFF2C2C33.toInt())
+        g.fill(x - 1, 0, x, bottom, Theme.TRACK)
         val box = find
         if (wide && box != null) {
             val (bx0, by0, bx1, by1) = findBox(x, w)
-            if (box.isFocused) g.fill(bx0 - 1, by0 - 1, bx1 + 1, by1 + 1, 0xFF5865F2.toInt())
+            if (box.isFocused) g.fill(bx0 - 1, by0 - 1, bx1 + 1, by1 + 1, Theme.ACCENT)
             g.fill(bx0, by0, bx1, by1, 0xFF1A1B1E.toInt())
             box.x = bx0 + 4
             box.y = by0 + 2

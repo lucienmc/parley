@@ -1,11 +1,11 @@
 package dev.parley.ui
 
+import dev.pane.Ask
+import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.ParleyConfig
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.DmTabs
-import dev.uikit.Ask
-import dev.uikit.Theme
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.EditBox

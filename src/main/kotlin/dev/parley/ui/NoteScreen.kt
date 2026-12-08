@@ -1,7 +1,7 @@
 package dev.parley.ui
 
+import dev.pane.Theme
 import dev.parley.chat.Notes
-import dev.uikit.Theme
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.MultiLineEditBox

@@ -1,15 +1,15 @@
 package dev.parley.ui
 
+import dev.pane.Ask
+import dev.pane.PopupMenu
+import dev.pane.Slots
+import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.ParleyConfig
 import dev.parley.chat.ActionBarLines
 import dev.parley.chat.Ads
 import dev.parley.chat.DmAlerts
 import dev.parley.chat.DmTabs
-import dev.uikit.Ask
-import dev.uikit.PopupMenu
-import dev.uikit.Slots
-import dev.uikit.Theme
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -211,13 +211,13 @@ object ChatTabBar {
         // over the game's chat lines; with the app there are none, and what the chat draws later goes over it
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
         g.fill(0, 0, SIDE, bottom, 0xE0141417.toInt())
-        g.fill(SIDE, 0, SIDE + 1, bottom, 0xFF2C2C33.toInt())
+        g.fill(SIDE, 0, SIDE + 1, bottom, Theme.TRACK)
         g.enableScissor(0, 0, SIDE, bottom)
         for (e in entries) {
             when (e) {
                 is Title -> {
                     g.drawString(font, Theme.fit(font, e.text, SIDE - 12), 6, e.y + 3, Theme.TEXT, true)
-                    g.fill(0, e.y + TITLE - 3, SIDE, e.y + TITLE - 2, 0xFF2C2C33.toInt())
+                    g.fill(0, e.y + TITLE - 3, SIDE, e.y + TITLE - 2, Theme.TRACK)
                 }
                 is Section -> {
                     Theme.big(g, font, e.text, 6f, e.y + 5f, Theme.FAINT, 0.75f, false)
