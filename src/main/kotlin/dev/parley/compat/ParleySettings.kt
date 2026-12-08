@@ -392,6 +392,16 @@ object ParleySettings {
                     .build(),
             )
             addEntry(
+                e.startBooleanToggle(text("Translate on CPU"), c.translateCpu)
+                    .setDefaultValue(d.translateCpu)
+                    .setTooltip(
+                        text("The local model on the processor: no graphics memory, no effect on frames;"),
+                        text("1 to 3 s a line instead of 0.2 s; it loads again when switched"),
+                    )
+                    .setSaveConsumer { c.translateCpu = it }
+                    .build(),
+            )
+            addEntry(
                 e.startStrField(text("DeepL API key"), c.deeplKey)
                     .setDefaultValue(d.deeplKey)
                     .setTooltip(

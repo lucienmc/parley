@@ -68,6 +68,9 @@ class ParleyConfig {
     /** Where Ollama listens. */
     var translateUrl = "http://localhost:11434"
 
+    /** The local model on the processor only: no graphics memory, no effect on frames, slower (1 to 3 s a line). */
+    var translateCpu = false
+
     /** With a local model: players' messages in another language translated as they come, under them. */
     var autoTranslate = true
 

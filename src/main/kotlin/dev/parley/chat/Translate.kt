@@ -121,7 +121,14 @@ object Translate {
             addProperty("stream", false)
             addProperty("format", "json")
             addProperty("keep_alive", "30m")
-            add("options", JsonObject().apply { addProperty("temperature", 0) })
+            add(
+                "options",
+                JsonObject().apply {
+                    addProperty("temperature", 0)
+                    // no layer on the GPU: Ollama loads it again on the processor
+                    if (Parley.config.translateCpu) addProperty("num_gpu", 0)
+                },
+            )
             add("messages", Prompt.messages(targetName(), targetCode(), glossary(), job.text))
         }
         val req = HttpRequest.newBuilder(URI.create(c.translateUrl.trimEnd('/') + "/api/chat"))
