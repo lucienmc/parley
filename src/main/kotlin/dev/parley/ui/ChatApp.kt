@@ -299,6 +299,27 @@ object ChatApp {
     }
 
     /** The message, followed by "(x2)" if it came twice in a row. */
+    /** The DMs' color, in the compact chat. */
+    private const val DM_COLOR = 0xFFC17BFF.toInt()
+
+    /**
+     * A DM as a compact line: "Bob ✉ hi" received, "✉ Bob: hi" sent, the name in its color (or nick), without the
+     * server's "[Bob -> me] ".
+     */
+    private fun dmLine(m: Msg): Component {
+        val line = m.line ?: return m.component
+        val name = line.username ?: return m.component
+        val body = line.message?.let { drop(m.component, m.text.length - it.length) } ?: return m.component
+        val who = NameColors.text(name, DmTabs.nick(name) ?: name, m.component)
+        val mark = Component.literal(" ✉ ").withStyle { it.withColor(DM_COLOR and 0xFFFFFF) }
+        return if (line.type == ChatLine.Type.SENT) {
+            Component.empty().append(Component.literal("✉ you → ").withStyle { it.withColor(DM_COLOR and 0xFFFFFF) }).append(who)
+                .append(Component.literal(": ").withStyle(ChatFormatting.GRAY)).append(body)
+        } else {
+            Component.empty().append(who).append(mark).append(body)
+        }
+    }
+
     private fun times(message: Component, times: Int): Component =
         if (times < 2) message else Component.empty().append(message).append(Component.literal(" (x$times)").withStyle(ChatFormatting.GRAY))
 
@@ -881,13 +902,18 @@ object ChatApp {
             // the sender's name in the player list's color, as everywhere else
             val sender = m.sender
             val colored = if (sender != null) NameColors.colors(sender, m.component)?.let { NameColors.recolor(m.component, sender, it) } ?: m.component else m.component
-            val shown = times(colored, times)
+            val shown = times(if (m.dm) dmLine(m) else colored, times)
             val parts = font.split(shown, w - indent - 2)
             for ((i, seq) in parts.withIndex().reversed()) {
                 if (lines >= maxLines) break
                 y -= lineH
                 lines++
                 g.fill(0, y, w + 4, y + lineH, ((bgOpacity * 255 * fade).toInt() shl 24))
+                // a DM's lines: a tint and an edge in the DMs' color
+                if (m.dm) {
+                    g.fill(0, y, w + 4, y + lineH, (((0x30 * fade).toInt()) shl 24) or (DM_COLOR and 0xFFFFFF))
+                    g.fill(0, y, 1, y + lineH, (alpha shl 24) or (DM_COLOR and 0xFFFFFF))
+                }
                 g.drawString(font, seq, indent + 2, y + (lineH - 8) / 2, (alpha shl 24) or 0xFFFFFF, true)
                 if (i == 0 && faced) {
                     com.mojang.blaze3d.systems.RenderSystem.enableBlend()
