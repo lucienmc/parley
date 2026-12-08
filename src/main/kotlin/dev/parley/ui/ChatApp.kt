@@ -880,6 +880,9 @@ object ChatApp {
     private const val FADE_MS = 1_000L
     private const val CHAT_BOTTOM = 40
 
+    /** The compact panel's padding, inside its stripe. */
+    private const val COMPACT_PAD = 4
+
     fun renderHud(g: GuiGraphics, delta: Float) {
         val mc = Minecraft.getInstance()
         if (!compact() || mc.options.hideGui || mc.player == null) return
@@ -922,42 +925,57 @@ object ChatApp {
         g.pose().pushPose()
         g.pose().translate(0f, (height - CHAT_BOTTOM).toFloat(), 0f)
         g.pose().scale(scale, scale, 1f)
-        var y = 0
+        // Pane's look: one see-through panel, Parley's stripe down its left, lines fading out of it one by one
+        val panelAlpha = (0xE0 * (0.4 + bgOpacity * 1.2).coerceAtMost(1.0)).toInt()
+        fun backing(y0: Int, y1: Int, fade: Double, edge: Int) {
+            g.fill(0, y0, w + COMPACT_PAD * 2 + 2, y1, Theme.alpha(Theme.PANEL, (panelAlpha * fade).toInt()))
+            g.fill(0, y0, 2, y1, Theme.alpha(edge, (255 * fade * opacity).toInt()))
+        }
+        var y = -COMPACT_PAD
         var lines = 0
+        var topFade = 0.0
+        recent.firstOrNull()?.let { (m, _) -> backing(y, 0, minOf(1.0, (shownMs - (now - m.at)) / FADE_MS.toDouble()), if (m.dm) DM_COLOR else Theme.ACCENT) }
+        var topEdge = Theme.ACCENT
         for ((m, times) in recent) {
             val fade = minOf(1.0, (shownMs - (now - m.at)) / FADE_MS.toDouble())
             val alpha = (255 * fade * opacity).toInt()
             if (alpha <= 3) continue
             val faced = m.sender != null
-            val indent = if (faced) 11 else 2
+            val indent = COMPACT_PAD + if (faced) 11 else 0
             // the sender's name in the player list's color, as everywhere else
             val sender = m.sender
             val colored = if (sender != null) NameColors.colors(sender, m.component)?.let { NameColors.recolor(m.component, sender, it) } ?: m.component else m.component
             val shown = times(if (m.dm) dmLine(m) else colored, times)
-            val parts = font.split(shown, w - indent - 2) +
-                (if (shownTranslated(m)) font.split(translation(m), w - indent - 2) else emptyList())
+            val parts = font.split(shown, w - indent + COMPACT_PAD) +
+                (if (shownTranslated(m)) font.split(translation(m), w - indent + COMPACT_PAD) else emptyList())
             for ((i, seq) in parts.withIndex().reversed()) {
                 if (lines >= maxLines) break
                 y -= lineH
                 lines++
-                g.fill(0, y, w + 4, y + lineH, ((bgOpacity * 255 * fade).toInt() shl 24))
-                // a DM's lines: a tint and an edge in the DMs' color
-                if (m.dm) {
-                    g.fill(0, y, w + 4, y + lineH, (((0x30 * fade).toInt()) shl 24) or (DM_COLOR and 0xFFFFFF))
-                    g.fill(0, y, 1, y + lineH, (alpha shl 24) or (DM_COLOR and 0xFFFFFF))
-                }
-                g.drawString(font, seq, indent + 2, y + (lineH - 8) / 2, (alpha shl 24) or 0xFFFFFF, true)
+                // a DM's lines: its stripe and a tint in the DMs' color
+                backing(y, y + lineH, fade, if (m.dm) DM_COLOR else Theme.ACCENT)
+                if (m.dm) g.fill(2, y, w + COMPACT_PAD * 2 + 2, y + lineH, Theme.alpha(DM_COLOR, (0x24 * fade).toInt()))
+                topFade = fade
+                topEdge = if (m.dm) DM_COLOR else Theme.ACCENT
+                g.drawString(font, seq, indent + 2, y + (lineH - 8) / 2, (alpha shl 24) or 0xFFFFFF, false)
                 if (i == 0 && faced) {
                     com.mojang.blaze3d.systems.RenderSystem.enableBlend()
                     g.setColor(1f, 1f, 1f, alpha / 255f)
-                    Slots.face(g, m.sender!!, 2, y + (lineH - 8) / 2, 8)
+                    Slots.face(g, m.sender!!, COMPACT_PAD + 2, y + (lineH - 8) / 2, 8)
                     g.setColor(1f, 1f, 1f, 1f)
                 }
             }
             if (lines >= maxLines) break
         }
+        // the panel's top edge, as its bottom
+        if (lines > 0) {
+            backing(y - COMPACT_PAD, y, topFade, topEdge)
+            y -= COMPACT_PAD
+        } else {
+            y = 0
+        }
         g.pose().popPose()
         val top = CHAT_BOTTOM + (-y * scale).toInt()
-        ChatTabBar.chatDrawnAt(0, ((w + 4) * scale).toInt(), CHAT_BOTTOM, top)
+        ChatTabBar.chatDrawnAt(0, ((w + COMPACT_PAD * 2 + 2) * scale).toInt(), CHAT_BOTTOM, top)
     }
 }
