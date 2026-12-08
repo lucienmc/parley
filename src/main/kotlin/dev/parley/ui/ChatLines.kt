@@ -1,5 +1,6 @@
 package dev.parley.ui
 
+import dev.pane.Theme
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
@@ -45,7 +46,7 @@ class ChatLines private constructor(private val g: GuiGraphics, left: Int, botto
     fun line(text: FormattedCharSequence, indent: Int, alpha: Int, fade: Double): Int {
         g.fill(0, y - lineH, width, y, (255 * fade * background).toInt() shl 24)
         val at = y + textY
-        g.drawString(font, text, indent, at, 0xFFFFFF or (alpha shl 24), true)
+        g.drawString(font, text, indent, at, Theme.alpha(Theme.TEXT, alpha), false)
         y -= lineH
         return at
     }

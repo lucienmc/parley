@@ -118,14 +118,14 @@ object ChatTabBar {
         // the box glows red while something is unread
         val pulse = (0.5 + 0.5 * kotlin.math.sin(System.currentTimeMillis() / 250.0)).toFloat()
         if (total > 0 || tp) {
-            val ring = ((0x50 + 0x90 * pulse).toInt() shl 24) or (if (total > 0) 0xF23F43 else 0xF0B232)
+            val ring = ((0x50 + 0x90 * pulse).toInt() shl 24) or ((if (total > 0) Theme.ARENA else Theme.TIME) and 0xFFFFFF)
             g.fill(1, y - 4, 3 + w, y + FACE + 4, ring)
         }
-        g.fill(2, y - 3, 2 + w, y + FACE + 3, 0xC0000000.toInt())
+        g.fill(2, y - 3, 2 + w, y + FACE + 3, Theme.PANEL)
         var x = 6
         for (name in shown) {
             val tab = unread.firstOrNull { it.name == name }
-            if (tab != null) g.fill(x - 1, y - 1, x + FACE + 1, y + FACE + 1, ((0x80 + 0x7F * pulse).toInt() shl 24) or 0xF23F43)
+            if (tab != null) g.fill(x - 1, y - 1, x + FACE + 1, y + FACE + 1, ((0x80 + 0x7F * pulse).toInt() shl 24) or (Theme.ARENA and 0xFFFFFF))
             Slots.face(g, name, x, y, FACE)
             if (tab != null) {
                 badge(g, font, tab.unread, x + FACE - 4, y - 4)
@@ -210,13 +210,14 @@ object ChatTabBar {
         g.pose().pushPose()
         // over the game's chat lines; with the app there are none, and what the chat draws later goes over it
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
-        g.fill(0, 0, SIDE, bottom, 0xE0141417.toInt())
-        g.fill(SIDE, 0, SIDE + 1, bottom, Theme.TRACK)
+        g.fill(0, 0, SIDE, bottom, Theme.PANEL)
+        g.fill(0, 0, SIDE, bottom, SIDE_SHADE)
+        g.fill(0, 0, 2, bottom, Theme.ACCENT)
         g.enableScissor(0, 0, SIDE, bottom)
         for (e in entries) {
             when (e) {
                 is Title -> {
-                    g.drawString(font, Theme.fit(font, e.text, SIDE - 12), 6, e.y + 3, Theme.TEXT, true)
+                    g.drawString(font, Theme.fit(font, e.text, SIDE - 12), 8, e.y + 3, Theme.TEXT, false)
                     g.fill(0, e.y + TITLE - 3, SIDE, e.y + TITLE - 2, Theme.TRACK)
                 }
                 is Section -> {
@@ -237,10 +238,12 @@ object ChatTabBar {
     private fun row(g: GuiGraphics, font: Font, row: Row, open: Boolean, hovered: Boolean) {
         val tab = row.tab
         val y = row.y
+        // the open tab as Pane's picked row: raised, an edge in the accent
         if (open) {
-            g.fill(3, y, SIDE - 3, y + ROW, 0x48FFFFFF)
+            g.fill(2, y, SIDE, y + ROW, Theme.RAISED)
+            g.fill(2, y, 4, y + ROW, Theme.ACCENT)
         } else if (hovered) {
-            g.fill(3, y, SIDE - 3, y + ROW, 0x20FFFFFF)
+            g.fill(2, y, SIDE, y + ROW, Theme.HOVER)
         }
         val unread = tab != null && tab.unread > 0
         val player = tab != null && !tab.isCustom
@@ -288,8 +291,8 @@ object ChatTabBar {
 
     /** A 3px dot on the face's corner, outlined: green online, grey not. */
     fun onlineDot(g: GuiGraphics, x: Int, y: Int, online: Boolean) {
-        g.fill(x - 1, y - 1, x + 4, y + 4, 0xFF141417.toInt())
-        g.fill(x, y, x + 3, y + 3, if (online) 0xFF3BD16F.toInt() else 0xFF6A6A6A.toInt())
+        g.fill(x - 1, y - 1, x + 4, y + 4, Theme.CARD)
+        g.fill(x, y, x + 3, y + 3, if (online) Theme.MONEY else Theme.FAINT)
     }
 
     private fun tooltip(row: Row): List<Component>? {
@@ -323,7 +326,10 @@ object ChatTabBar {
 
     private const val BADGE_SCALE = 0.75f
     private const val BADGE_H = 8
-    private const val BADGE_RED = 0xFFF23F43.toInt()
+    private const val BADGE_RED = Theme.ARENA
+
+    /** The sides' shade over the panel: darker than the messages, as Pane's nav column. */
+    const val SIDE_SHADE = 0x40000000
 
     private fun badgeText(n: Int) = if (n > 99) "99+" else n.toString()
 
@@ -466,7 +472,7 @@ object ChatTabBar {
         val x = (if (inField) ChatApp.fieldRight(width) else width - 4) - font.width(text)
         g.pose().pushPose()
         g.pose().translate(0f, 0f, 200f)
-        if (!inField) g.fill(x - 3, input.y - 2, width - 2, input.y + 10, 0xE0000000.toInt())
+        if (!inField) g.fill(x - 3, input.y - 2, width - 2, input.y + 10, Theme.PANEL)
         g.drawString(font, text, x, input.y, color, false)
         g.pose().popPose()
     }

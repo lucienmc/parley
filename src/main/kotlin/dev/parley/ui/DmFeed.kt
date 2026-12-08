@@ -105,7 +105,7 @@ object DmFeed {
             g.drawString(font, tag, width - PAD - font.width(tag), top + PAD, Theme.alpha(Theme.FAINT, alpha), false)
             var y = top + PAD + 9 + 2
             for (l in lines) {
-                g.drawString(font, l, INDENT, y, Theme.alpha(0xFFDBDEE1.toInt(), alpha), false)
+                g.drawString(font, l, INDENT, y, Theme.alpha(Theme.TEXT, alpha), false)
                 y += 9
             }
             bottom = top - GAP

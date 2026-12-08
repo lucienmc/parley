@@ -439,8 +439,9 @@ object ChatApp {
         val paneW = x1 - x0
         g.pose().pushPose()
         // the pane, and the input's field at its bottom, under the input the chat draws next
-        g.fill(x0, 0, x1, height, 0xD81E1F24.toInt())
-        g.fill(x0 + 6, height - 19, x1 - 6, height - 3, 0xFF383A40.toInt())
+        g.fill(x0, 0, x1, height, Theme.PANEL)
+        g.fill(x0 + 6, height - 19, x1 - 6, height - 3, Theme.FIELD)
+        g.fill(x0 + 6, height - 4, x1 - 6, height - 3, Theme.ACCENT)
         header(g, font, x0, x1, tab, mx, my)
 
         // the messages at the text size: the pane's bottom left stays, the rest laid out as if it were bigger or smaller
@@ -496,8 +497,8 @@ object ChatApp {
             }
             areas += Area(m, y + (if (b.header) GROUP_GAP else 0), y + b.height)
             val hoveredBlock = lmx in x0 until right && lmy >= y && lmy < y + b.height
-            if (m in selected) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height, 0x405865F2)
-            if (hoveredBlock && !PopupMenu.isOpen()) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height, 0x14FFFFFF)
+            if (m in selected) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height, Theme.alpha(Theme.ACCENT, 0x40))
+            if (hoveredBlock && !PopupMenu.isOpen()) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height, Theme.HOVER)
             if (hoveredBlock && !b.header && m.sender != null) {
                 Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), x0 + 4f, ly + 2f, Theme.FAINT, 0.6f, false)
             }
@@ -518,7 +519,7 @@ object ChatApp {
             val text = "${selected.size} selected · Ctrl+C copies · right-click for more"
             val w = font.width(text) + 8
             val bx = x0 + 6
-            g.fill(bx, bottom - 14, bx + w, bottom - 2, 0xE0383A40.toInt())
+            g.fill(bx, bottom - 14, bx + w, bottom - 2, Theme.RAISED)
             g.drawString(font, text, bx + 4, bottom - 12, Theme.TEXT, false)
         }
         // scrolled up: the way back down
@@ -526,7 +527,7 @@ object ChatApp {
             val text = "▼ Newer messages"
             val w = font.width(text) + 8
             val bx = x1 - w - 6
-            g.fill(bx, bottom - 14, bx + w, bottom - 2, 0xE05865F2.toInt())
+            g.fill(bx, bottom - 14, bx + w, bottom - 2, Theme.ACCENT)
             g.drawString(font, text, bx + 4, bottom - 12, Theme.TEXT, false)
         }
         g.pose().popPose()
@@ -542,7 +543,7 @@ object ChatApp {
             g.drawString(font, DmTabs.label(tab), x, 5, Theme.TEXT, false)
             x += font.width(DmTabs.label(tab)) + 6
             val online = DmTabs.isOnline(tab.name)
-            g.fill(x, 8, x + 4, 12, if (online) 0xFF3BD16F.toInt() else 0xFF6A6A6A.toInt())
+            g.fill(x, 8, x + 4, 12, if (online) Theme.MONEY else Theme.FAINT)
         } else {
             g.drawString(font, "#", x, 5, Theme.FAINT, false)
             x += font.width("#") + 3
@@ -550,8 +551,8 @@ object ChatApp {
         }
         val box = search ?: return
         val (sx0, sy0, sx1, sy1) = searchBox(x1)
-        if (searchFocused) g.fill(sx0 - 1, sy0 - 1, sx1 + 1, sy1 + 1, Theme.ACCENT)
-        g.fill(sx0, sy0, sx1, sy1, 0xFF1A1B1E.toInt())
+        g.fill(sx0, sy0, sx1, sy1, Theme.FIELD)
+        if (searchFocused) g.fill(sx0, sy1 - 1, sx1, sy1, Theme.ACCENT)
         box.x = sx0 + 4
         box.y = sy0 + 2
         box.width = sx1 - sx0 - 16

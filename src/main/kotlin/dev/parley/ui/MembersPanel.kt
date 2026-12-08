@@ -188,13 +188,13 @@ object MembersPanel {
         val hovered = if (PopupMenu.isOpen()) null else at(entries, x, wide, height, mx.toDouble(), my.toDouble())
         g.pose().pushPose()
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
-        g.fill(x, 0, width, bottom, 0xE0141417.toInt())
-        g.fill(x - 1, 0, x, bottom, Theme.TRACK)
+        g.fill(x, 0, width, bottom, Theme.PANEL)
+        g.fill(x, 0, width, bottom, ChatTabBar.SIDE_SHADE)
         val box = find
         if (wide && box != null) {
             val (bx0, by0, bx1, by1) = findBox(x, w)
-            if (box.isFocused) g.fill(bx0 - 1, by0 - 1, bx1 + 1, by1 + 1, Theme.ACCENT)
-            g.fill(bx0, by0, bx1, by1, 0xFF1A1B1E.toInt())
+            g.fill(bx0, by0, bx1, by1, Theme.FIELD)
+            if (box.isFocused) g.fill(bx0, by1 - 1, bx1, by1, Theme.ACCENT)
             box.x = bx0 + 4
             box.y = by0 + 2
             box.width = bx1 - bx0 - 14
@@ -217,7 +217,7 @@ object MembersPanel {
     private fun row(g: GuiGraphics, font: Font, row: Row, x: Int, w: Int, hovered: Boolean) {
         val m = row.member
         val y = row.y
-        if (hovered) g.fill(x + 2, y, x + w - 2, y + ROW, 0x20FFFFFF)
+        if (hovered) g.fill(x, y, x + w, y + ROW, Theme.HOVER)
         // offline: dimmed, as Discord's
         if (!m.online) {
             RenderSystem.enableBlend()
