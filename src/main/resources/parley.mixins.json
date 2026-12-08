@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.parley.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "ChatComponentMixin",
+    "ChatScreenMixin",
+    "ClientSuggestionProviderMixin",
+    "CommandSuggestionsMixin",
+    "CommandSuggestionsAccess",
+    "PlayerTabOverlayAccess",
+    "PlayerTabOverlayMixin",
+    "SuggestionsListMixin",
+    "SuggestionsListAccess",
+    "KeyboardHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

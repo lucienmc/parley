@@ -1,0 +1,47 @@
+package dev.parley.mixin;
+
+import dev.parley.ui.ChatApp;
+import net.minecraft.client.gui.components.CommandSuggestions;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.Rect2i;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * The completion list and the usage line are placed from the input's position when they are made, between
+ * frames, where another mod may have put the input back: it goes into the chat app's pane first.
+ */
+@Mixin(CommandSuggestions.class)
+public abstract class CommandSuggestionsMixin {
+    @Shadow @Final private Screen screen;
+    @Shadow @Final EditBox input;
+    @Shadow private CommandSuggestions.SuggestionsList suggestions;
+
+    private void parley$placeInput() {
+        if (screen instanceof ChatScreen) ChatApp.layout(screen.width, screen.height, input);
+    }
+
+    @Inject(method = "showSuggestions", at = @At("HEAD"))
+    private void parley$beforeList(boolean narrate, CallbackInfo ci) {
+        parley$placeInput();
+    }
+
+    /** Vanilla anchors the list just over its own input's place: over the chat app's field, which is higher, instead. */
+    @Inject(method = "showSuggestions", at = @At("TAIL"))
+    private void parley$liftList(boolean narrate, CallbackInfo ci) {
+        if (!(screen instanceof ChatScreen) || suggestions == null || !ChatApp.focused()) return;
+        Rect2i rect = ((SuggestionsListAccess) (Object) suggestions).parley$rect();
+        rect.setY(rect.getY() - ChatApp.SUGGESTIONS_LIFT);
+    }
+
+    @Inject(method = "updateCommandInfo", at = @At("HEAD"))
+    private void parley$beforeUsage(CallbackInfo ci) {
+        parley$placeInput();
+    }
+}

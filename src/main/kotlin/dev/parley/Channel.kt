@@ -1,0 +1,24 @@
+package dev.parley
+
+import dev.uikit.PopupMenu
+
+/**
+ * A channel another mod adds between the config's channels and Spam, as Skynet's # Arena: the lines it [owns]
+ * (formatting stripped) are in it, and out of the chat unless they are [news]. Shown while [shown].
+ */
+abstract class Channel(val name: String, val short: String) {
+    /** Whether the line is the channel's. */
+    abstract fun owns(text: String): Boolean
+
+    /** One of its lines that stays in the chat too (a boss's drops, a summary). */
+    open fun news(text: String): Boolean = false
+
+    /** Whether the channel is there now: on in its settings, and of use where we are. */
+    abstract fun shown(): Boolean
+
+    /** Its unread count as a red badge rather than a dim number. */
+    open fun badge(): Boolean = false
+
+    /** What its right-click menu offers. */
+    open fun menu(): List<PopupMenu.Item> = emptyList()
+}

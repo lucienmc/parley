@@ -1,0 +1,135 @@
+package dev.parley.ui
+
+import dev.parley.Parley
+import dev.parley.ParleyConfig
+import dev.parley.chat.ChatFilters
+import dev.parley.chat.DmTabs
+import dev.uikit.Ask
+import dev.uikit.Theme
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.components.Button
+import net.minecraft.client.gui.components.EditBox
+import net.minecraft.client.gui.screens.Screen
+import net.minecraft.network.chat.Component
+
+/**
+ * A channel's settings, from the chat's sidebar: a new one with its +, or one right-clicked. The same as the
+ * config's "Custom tabs", which stay there too. [editing] null for a new channel; [global] for Global, whose
+ * only setting is what it sends on opening it.
+ */
+class ChannelScreen(
+    private val parent: Screen,
+    private val editing: ParleyConfig.ChatTab?,
+    private val global: Boolean = false,
+) : Screen(Component.literal(if (global) "Global" else if (editing == null) "New channel" else "Edit channel")) {
+    private class Field(val label: String, val help: String, val box: EditBox)
+
+    private val fields = ArrayList<Field>()
+    private var name: EditBox? = null
+    private var pattern: EditBox? = null
+    private var switch: EditBox? = null
+    private var servers: EditBox? = null
+    private var badge = editing?.badge ?: true
+    private var error: String? = null
+
+    private val w get() = minOf(260, width - 40)
+    private val left get() = (width - w) / 2
+
+    override fun init() {
+        fields.clear()
+        var y = 44
+        fun field(label: String, help: String, value: String, max: Int = 256): EditBox {
+            val box = EditBox(font, left, y + 10, w, 16, Component.literal(label))
+            box.setMaxLength(max)
+            box.value = value
+            addRenderableWidget(box)
+            fields += Field(label, help, box)
+            y += 40
+            return box
+        }
+        val c = Parley.config
+        if (global) {
+            switch = field("Sent on opening it", "Without the /. So that what is typed goes to everyone; empty: nothing", c.globalSwitch)
+        } else {
+            name = field("Name", "As the sidebar shows it", editing?.name ?: "", 32)
+            pattern = field("Lines it shows", "A regex on the line, colors stripped, e.g. ^\\[L\\]", editing?.pattern ?: "")
+            switch = field("Sent on opening it", "A command without the /, e.g. local; empty: nothing", editing?.switch ?: "")
+            servers = field("Servers", "Where it is there, comma-separated (economy, skyblock); empty: all", editing?.servers ?: "")
+            addRenderableWidget(
+                Button.builder(badgeLabel()) { b ->
+                    badge = !badge
+                    b.message = badgeLabel()
+                }.bounds(left, y, w, 20).build(),
+            )
+            y += 28
+        }
+        val buttons = if (editing != null && !global) 3 else 2
+        val bw = (w - (buttons - 1) * 6) / buttons
+        var bx = left
+        addRenderableWidget(Button.builder(Component.literal("Save")) { save() }.bounds(bx, y, bw, 20).build())
+        bx += bw + 6
+        if (editing != null && !global) {
+            addRenderableWidget(Button.builder(Component.literal("Delete channel")) { delete() }.bounds(bx, y, bw, 20).build())
+            bx += bw + 6
+        }
+        addRenderableWidget(Button.builder(Component.literal("Cancel")) { onClose() }.bounds(bx, y, bw, 20).build())
+        setInitialFocus(fields.first().box)
+    }
+
+    private fun badgeLabel() = Component.literal("Unread badge: " + if (badge) "on" else "off")
+
+    private fun save() {
+        val c = Parley.config
+        if (global) {
+            c.globalSwitch = switch!!.value.trim().removePrefix("/")
+        } else {
+            val newName = name!!.value.trim()
+            val regex = pattern!!.value
+            error = when {
+                newName.isEmpty() -> "A channel needs a name"
+                regex.isBlank() -> "Say which lines it shows"
+                c.chatTabs.any { it.name.equals(newName, ignoreCase = true) && it.name != editing?.name } -> "There is a channel by that name"
+                else -> ChatFilters.invalid(regex)?.let { "Not a valid regex: $it" }
+            }
+            if (error != null) return
+            // the config's own, not the sidebar's copy
+            val tab = editing?.let { e -> c.chatTabs.firstOrNull { it.name == e.name } } ?: ParleyConfig.ChatTab().also { c.chatTabs += it }
+            tab.name = newName
+            if (tab.short.isBlank()) tab.short = newName.take(1)
+            tab.pattern = regex
+            tab.switch = switch!!.value.trim().removePrefix("/")
+            tab.servers = servers!!.value.trim()
+            tab.badge = badge
+            tab.enabled = true
+        }
+        c.save()
+        DmTabs.reload(c)
+        onClose()
+    }
+
+    private fun delete() {
+        val gone = editing!!.name
+        Ask.confirm("Delete #$gone?", "Its settings are gone; its lines stay in Global.", "Delete") {
+            val c = Parley.config
+            c.chatTabs.removeIf { it.name == gone }
+            c.save()
+            DmTabs.reload(c)
+            onClose()
+        }
+    }
+
+    override fun render(g: GuiGraphics, mx: Int, my: Int, delta: Float) {
+        renderBackground(g)
+        g.drawCenteredString(font, title, width / 2, 20, Theme.TEXT)
+        for (f in fields) {
+            g.drawString(font, f.label, left, f.box.y - 10, Theme.MUTED, false)
+            g.drawString(font, Theme.fit(font, f.help, w), left, f.box.y + 18, Theme.FAINT, false)
+        }
+        error?.let { g.drawCenteredString(font, it, width / 2, height - 20, Theme.RED) }
+        super.render(g, mx, my, delta)
+    }
+
+    override fun onClose() {
+        minecraft!!.setScreen(parent)
+    }
+}

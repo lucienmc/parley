@@ -1,0 +1,46 @@
+package dev.parley
+
+import dev.parley.chat.ChatLine
+
+/**
+ * What Parley needs to know about a server's chat: how a player's line, a DM received and a DM sent look, and how a
+ * DM is sent. Another mod registers one for its server with [Parley.register]; anywhere else, [VanillaProfile].
+ */
+interface ServerProfile {
+    /** Whether it is this server's, by the address connected to ("play.example.net"), lowercased. */
+    fun matches(address: String): Boolean
+
+    /** The line, formatting stripped, as player chat, a DM or a notice; null for the server's own lines. */
+    fun parse(text: String): ChatLine?
+
+    /** What a DM to [name] is sent behind, without the "/": [reply] when they are who the server replies to. */
+    fun dmPrefix(name: String, reply: Boolean): String = "msg $name "
+
+    /** Which of the network's servers we are on ("economy", "skywars"), for channels there on some only. */
+    fun subServer(): String? = null
+
+    /** A player's chat-like line that is the server's ("Balance: $12"), by more than the senders marked by hand. */
+    fun isServerLine(line: ChatLine): Boolean = false
+
+    /** The command that ignores a player on this server, without the "/"; null where there is none. */
+    fun ignoreCommand(name: String): String? = null
+
+    /** The longest command the server takes. */
+    val maxCommand: Int get() = 256
+}
+
+/** Vanilla's chat: "<Bob> hi", "Bob whispers to you: hi", "You whisper to Bob: hi". */
+object VanillaProfile : ServerProfile {
+    private val PUBLIC = Regex("""^<(\.?\w+)> (.*)$""", RegexOption.DOT_MATCHES_ALL)
+    private val DM = Regex("""^(\.?\w+) whispers to you: (.*)$""", RegexOption.DOT_MATCHES_ALL)
+    private val SENT = Regex("""^You whisper to (\.?\w+): (.*)$""", RegexOption.DOT_MATCHES_ALL)
+
+    override fun matches(address: String): Boolean = true
+
+    override fun parse(text: String): ChatLine? {
+        SENT.matchEntire(text)?.let { return ChatLine(ChatLine.Type.SENT, it.groupValues[1], null, it.groupValues[2], false) }
+        DM.matchEntire(text)?.let { return ChatLine(ChatLine.Type.CHAT, it.groupValues[1], null, it.groupValues[2], true) }
+        PUBLIC.matchEntire(text)?.let { return ChatLine(ChatLine.Type.CHAT, it.groupValues[1], null, it.groupValues[2], false) }
+        return null
+    }
+}

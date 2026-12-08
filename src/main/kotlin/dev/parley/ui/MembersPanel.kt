@@ -1,0 +1,336 @@
+package dev.parley.ui
+
+import com.mojang.blaze3d.systems.RenderSystem
+import dev.parley.Parley
+import dev.parley.chat.DmTabs
+import dev.parley.chat.Notes
+import dev.parley.chat.Players
+import dev.uikit.PopupMenu
+import dev.uikit.Slots
+import dev.uikit.Theme
+import net.minecraft.ChatFormatting
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.Font
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.components.EditBox
+import net.minecraft.client.multiplayer.PlayerInfo
+import net.minecraft.network.chat.Component
+import net.minecraft.util.Mth
+import net.minecraft.world.scores.PlayerTeam
+import org.lwjgl.glfw.GLFW
+
+/**
+ * While chatting, the players on the chat's right, as Discord's members list: favorites, then each rank as its
+ * own group, in the order the server sorts its player list (by team), then who is offline, dimmed: favorites,
+ * players with a tab open, and whoever left lately. Names in the player list's colors, faces, ping. A box at
+ * the top finds a player. Click one to message them, right-click for more: nickname, note, favorite. Where the screen is too narrow for names, only faces.
+ */
+object MembersPanel {
+    private const val WIDE = 110
+    private const val NARROW = 14
+    private const val ROW = 12
+    private const val SECTION = 13
+    private const val FACE = 8
+
+    /** The find box over the list, while wide. */
+    private const val TOP = 18
+
+    /** Room left at the screen's bottom for the input line, without the chat app. */
+    private const val INPUT = 16
+    private const val FAVORITES = "FAVORITES"
+    private const val NO_RANK = "PLAYERS"
+    private const val OFFLINE = "OFFLINE"
+
+    /** [info] null while offline; [group] is its heading; [order] sorts the groups. */
+    private class Member(val info: PlayerInfo?, val name: String, val favorite: Boolean, val group: String, val order: String) {
+        val online get() = info != null
+    }
+
+    private sealed class Entry(val y: Int, val h: Int)
+
+    private class Section(y: Int, val text: String) : Entry(y, SECTION)
+
+    private class Row(y: Int, val member: Member) : Entry(y, ROW)
+
+    private var scroll = 0
+
+    /** The find box: made with the chat, its keys given by the chat app. */
+    private var find: EditBox? = null
+
+    private fun shown(): Boolean =
+        Parley.config.membersList && Parley.active() && Minecraft.getInstance().connection != null
+
+    /** As wide as the room right of the chat allows: names, faces only, or nothing. */
+    @JvmStatic
+    fun width(screen: Int): Int {
+        if (!shown()) return 0
+        val chat = Minecraft.getInstance().gui.chat
+        // the chat app's pane keeps a readable width; the game's chat its own
+        val chatRight = if (ChatApp.focused()) ChatTabBar.sideWidth() + 240 else ChatTabBar.chatShift() + 8 + Mth.ceil(chat.width * chat.scale)
+        val room = screen - chatRight - 4
+        return when {
+            room >= WIDE -> WIDE
+            room >= NARROW -> NARROW
+            else -> 0
+        }
+    }
+
+    /** The chat opened: an empty find box. */
+    fun opened() {
+        val box = EditBox(Minecraft.getInstance().font, 0, 0, 80, 9, Component.literal("Find player"))
+        box.setBordered(false)
+        box.setMaxLength(32)
+        box.setHint(Component.literal("Find player").withStyle(ChatFormatting.DARK_GRAY))
+        box.setResponder { scroll = 0 }
+        find = box
+    }
+
+    fun closed() {
+        find = null
+        scroll = 0
+    }
+
+    private fun members(): List<Member> {
+        val mc = Minecraft.getInstance()
+        val me = mc.user.name
+        val players = mc.connection?.listedOnlinePlayers ?: return emptyList()
+        val online = players.filter { !it.profile.name.equals(me, ignoreCase = true) }
+            .map { info ->
+                val name = info.profile.name
+                val favorite = DmTabs.isFavorite(name)
+                val rank = rankOf(ChatFormatting.stripFormatting(shown(info).string) ?: "", name)
+                val group = if (favorite) FAVORITES else rank?.uppercase() ?: NO_RANK
+                val order = when {
+                    favorite -> "0"
+                    rank == null -> "2"
+                    else -> "1" + (info.team?.name ?: "") + "\u0000" + group
+                }
+                Member(info, name, favorite, group, order)
+            }
+        val offline = Players.offline().map { Member(null, it, DmTabs.isFavorite(it), OFFLINE, "3") }
+        val q = find?.value?.trim().orEmpty()
+        return (online + offline)
+            .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) || DmTabs.nick(it.name)?.contains(q, ignoreCase = true) == true }
+            .sortedWith(compareBy({ it.order }, { !it.favorite }, { it.name.lowercase() }))
+    }
+
+    /** The name as the player list shows it, the team's prefix and all. */
+    private fun shown(info: PlayerInfo): Component =
+        info.tabListDisplayName ?: PlayerTeam.formatNameForTeam(info.team, Component.literal(info.profile.name))
+
+    private val SEPARATORS = Regex("""[\[\]()|»>:\-]""")
+    private val SPACES = Regex("""\s+""")
+
+    /** "[VIP] Bob" → VIP: what comes before the name, without brackets or separators; null for none. */
+    internal fun rankOf(shown: String, name: String): String? {
+        val at = shown.indexOf(name, ignoreCase = true)
+        val before = when {
+            at >= 0 -> shown.substring(0, at)
+            // a nick hides the name: all but its last word
+            ' ' in shown.trim() -> shown.trim().substringBeforeLast(' ')
+            else -> ""
+        }
+        return before.replace(SEPARATORS, " ").trim().replace(SPACES, " ").ifEmpty { null }
+    }
+
+    private fun top(wide: Boolean) = if (wide) TOP else 0
+
+    private fun layout(wide: Boolean): List<Entry> {
+        val out = ArrayList<Entry>()
+        var y = top(wide) + 2 - scroll
+        var group: String? = null
+        val members = members()
+        val counts = members.groupingBy { it.group }.eachCount()
+        for (m in members) {
+            if (m.group != group) {
+                if (group != null) y += 4
+                group = m.group
+                if (wide) {
+                    out += Section(y, "${m.group} · ${counts[m.group]}")
+                    y += SECTION
+                }
+            }
+            out += Row(y, m)
+            y += ROW
+        }
+        return out
+    }
+
+    private fun bottom(height: Int) = if (ChatApp.focused()) height else height - INPUT
+
+    private fun placed(wide: Boolean, height: Int): List<Entry> {
+        val all = layout(wide)
+        val end = (all.lastOrNull()?.let { it.y + it.h } ?: 0) + scroll + 4
+        val max = maxOf(0, end - bottom(height))
+        if (scroll > max) {
+            scroll = max
+            return layout(wide)
+        }
+        return all
+    }
+
+    private fun at(entries: List<Entry>, x: Int, wide: Boolean, height: Int, mx: Double, my: Double): Row? {
+        if (mx < x || my < top(wide) || my >= bottom(height)) return null
+        return entries.firstOrNull { it is Row && my >= it.y && my < it.y + it.h } as Row?
+    }
+
+    /** The find box's place, at the list's top. */
+    private fun findBox(x: Int, w: Int): IntArray = intArrayOf(x + 4, 3, x + w - 4, TOP - 3)
+
+    @JvmStatic
+    fun render(g: GuiGraphics, font: Font, width: Int, height: Int, mx: Int, my: Int) {
+        val w = width(width)
+        if (w == 0) return
+        val wide = w == WIDE
+        val x = width - w
+        val bottom = bottom(height)
+        val entries = placed(wide, height)
+        val hovered = if (PopupMenu.isOpen()) null else at(entries, x, wide, height, mx.toDouble(), my.toDouble())
+        g.pose().pushPose()
+        if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
+        g.fill(x, 0, width, bottom, 0xE0141417.toInt())
+        g.fill(x - 1, 0, x, bottom, 0xFF2C2C33.toInt())
+        val box = find
+        if (wide && box != null) {
+            val (bx0, by0, bx1, by1) = findBox(x, w)
+            if (box.isFocused) g.fill(bx0 - 1, by0 - 1, bx1 + 1, by1 + 1, 0xFF5865F2.toInt())
+            g.fill(bx0, by0, bx1, by1, 0xFF1A1B1E.toInt())
+            box.x = bx0 + 4
+            box.y = by0 + 2
+            box.width = bx1 - bx0 - 14
+            box.render(g, mx, my, 0f)
+            if (box.value.isNotEmpty()) g.drawString(font, "✕", bx1 - 9, by0 + 2, Theme.MUTED, false)
+        }
+        g.enableScissor(x, top(wide), width, bottom)
+        for (e in entries) {
+            when (e) {
+                is Section -> Theme.big(g, font, e.text, x + 6f, e.y + 5f, Theme.FAINT, 0.75f, false)
+                is Row -> row(g, font, e, x, w, e === hovered)
+            }
+        }
+        if (entries.isEmpty() && box?.value?.isNotEmpty() == true) g.drawString(font, "Nobody", x + 6, top(wide) + 4, Theme.FAINT, false)
+        g.disableScissor()
+        g.pose().popPose()
+        if (hovered != null) g.renderComponentTooltip(font, tooltip(hovered.member), mx, my)
+    }
+
+    private fun row(g: GuiGraphics, font: Font, row: Row, x: Int, w: Int, hovered: Boolean) {
+        val m = row.member
+        val y = row.y
+        if (hovered) g.fill(x + 2, y, x + w - 2, y + ROW, 0x20FFFFFF)
+        // offline: dimmed, as Discord's
+        if (!m.online) {
+            RenderSystem.enableBlend()
+            g.setColor(1f, 1f, 1f, 0.4f)
+        }
+        Slots.face(g, m.name, x + 3, y + 2, FACE)
+        g.setColor(1f, 1f, 1f, 1f)
+        if (w < WIDE) return
+        val tab = DmTabs.playerTab(m.name)
+        val unread = tab != null && tab.unread > 0
+        // as the player list colors them, or did last
+        // as the player list colors them, or did last: a gradient letter by letter; dimmed while offline
+        val colors = m.info?.let { NameColors.listColors(shown(it), m.name) } ?: Players.colors(m.name)
+        val ping = if (m.online) ping(m.info!!.latency) else null
+        val pingW = (ping?.let { font.width(it.first) * PING_SCALE }?.toInt() ?: 0) + if (unread) 6 else 0
+        if (unread) g.fill(x + w - 5 - pingW, y + 4, x + w - 2 - pingW, y + 7, Theme.YELLOW)
+        val textX = x + 3 + FACE + 4
+        val label = DmTabs.nick(m.name) ?: m.name
+        val fitted = Theme.fit(font, label, x + w - 5 - pingW - 3 - textX)
+        if (m.online) {
+            g.drawString(font, NameColors.text(m.name, fitted, null, colors?.first() ?: Theme.TEXT), textX, y + 2, Theme.TEXT, false)
+        } else {
+            g.drawString(font, fitted, textX, y + 2, Theme.alpha(colors?.first() ?: Theme.TEXT, 0x70), false)
+        }
+        if (ping != null) {
+            g.pose().pushPose()
+            g.pose().translate(x + w - 5f - pingW + (if (unread) 6 else 0), y + 4f, 0f)
+            g.pose().scale(PING_SCALE, PING_SCALE, 1f)
+            g.drawString(font, ping.first, 0, 0, ping.second, false)
+            g.pose().popPose()
+        }
+    }
+
+    private const val PING_SCALE = 0.5f
+
+    private fun ping(ms: Int): Pair<String, Int> = when {
+        ms <= 0 -> "?" to Theme.FAINT
+        ms < 80 -> "$ms" to Theme.GREEN
+        ms < 150 -> "$ms" to Theme.YELLOW
+        ms < 300 -> "$ms" to Theme.GOLD
+        else -> "${minOf(ms, 9999)}" to Theme.RED
+    }
+
+    private fun tooltip(m: Member): List<Component> {
+        val out = ArrayList<Component>()
+        val info = m.info
+        if (info == null) {
+            out += Component.literal(m.name).withStyle(ChatFormatting.GRAY)
+            out += Component.literal("Offline").withStyle(ChatFormatting.DARK_GRAY)
+        } else {
+            out += shown(info)
+            val shown = ChatFormatting.stripFormatting(out[0].string) ?: ""
+            if (!shown.contains(m.name, ignoreCase = true)) out += Component.literal(m.name).withStyle(ChatFormatting.GRAY)
+            val ms = info.latency
+            if (ms > 0) out += Component.literal("$ms ms").withStyle(ChatFormatting.GRAY)
+        }
+        DmTabs.nick(m.name)?.let { out += Component.literal("“$it”").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.ITALIC) }
+        Notes.get(m.name)?.let { note ->
+            val font = Minecraft.getInstance().font
+            for (line in note.lines()) {
+                for (part in font.splitter.splitLines(line, 160, net.minecraft.network.chat.Style.EMPTY)) {
+                    out += Component.literal(part.string).withStyle(ChatFormatting.GOLD)
+                }
+            }
+        }
+        out += Component.literal("Click to message · right-click for more").withStyle(ChatFormatting.DARK_GRAY)
+        return out
+    }
+
+    /** A click on a member messages them; on the find box, it takes the keys. True if it was on the list. */
+    @JvmStatic
+    fun click(width: Int, height: Int, mx: Double, my: Double, button: Int): Boolean {
+        val w = width(width)
+        if (w == 0 || mx < width - w || my >= bottom(height)) return false
+        val wide = w == WIDE
+        val box = find
+        if (wide && box != null && my < TOP) {
+            val (bx0, by0, bx1, by1) = findBox(width - w, w)
+            if (mx >= bx0 && mx < bx1 && my >= by0 && my < by1) {
+                if (mx >= bx1 - 11 && box.value.isNotEmpty()) box.value = ""
+                ChatApp.focusBox(box)
+                box.mouseClicked(mx, my, button)
+            }
+            return true
+        }
+        val row = at(placed(wide, height), width - w, wide, height, mx, my) ?: return true
+        val name = row.member.name
+        when (button) {
+            GLFW.GLFW_MOUSE_BUTTON_LEFT -> DmTabs.message(name)
+            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(DmTabs.nick(name) ?: name, menu(name), mx.toInt(), my.toInt())
+        }
+        return true
+    }
+
+    private fun menu(name: String): List<PopupMenu.Item> = listOf(
+        PlayerMenu.dm(name),
+        PlayerMenu.copyName(name),
+        PopupMenu.separator(),
+        PlayerMenu.nickname(name),
+        PlayerMenu.note(name),
+        PopupMenu.separator(),
+        PlayerMenu.favorite(name),
+        PlayerMenu.mute(name),
+        *PlayerMenu.extras(name),
+        PopupMenu.separator(),
+        *listOfNotNull(PlayerMenu.ignore(name)).toTypedArray(),
+    )
+
+    @JvmStatic
+    fun scroll(width: Int, height: Int, mx: Double, my: Double, delta: Double): Boolean {
+        val w = width(width)
+        if (w == 0 || mx < width - w || my >= bottom(height)) return false
+        scroll = maxOf(0, scroll - (delta * ROW * 2).toInt())
+        return true
+    }
+}

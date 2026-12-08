@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "parley",
+  "version": "${version}",
+  "name": "Parley",
+  "description": "The chat as a chat app: tabs for DMs and channels, spam in its own channel, filters, history, alerts, nicknames and notes, and the players online as a members list.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      {
+        "adapter": "kotlin",
+        "value": "dev.parley.Parley"
+      }
+    ],
+    "modmenu": [
+      "dev.parley.compat.ModMenu"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": "~1.20.1",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=1.14.2+kotlin.2.4.21",
+    "uikit": "*",
+    "java": ">=17"
+  },
+  "suggests": {
+    "cloth-config": "*"
+  },
+  "mixins": [
+    "parley.mixins.json"
+  ]
+}
