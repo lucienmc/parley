@@ -110,12 +110,17 @@ object Parley : ClientModInitializer {
         return dir
     }
 
-    override fun onInitializeClient() {
+    /** What is made from the config (filters, action bar lines, replacements, tabs) made again: after changing it. */
+    fun reload() {
         val c = config
         ChatFilters.reload(c)
         ActionBarLines.reload(c)
         Replacements.reload(c)
         DmTabs.reload(c)
+    }
+
+    override fun onInitializeClient() {
+        reload()
         ChatApp.register()
         ChatHistory.register()
         DmAlerts.register()

@@ -54,7 +54,7 @@ class ChannelScreen(
             name = field("Name", "As the sidebar shows it", editing?.name ?: "", 32)
             pattern = field("Lines it shows", "A regex on the line, colors stripped, e.g. ^\\[L\\]", editing?.pattern ?: "")
             switch = field("Sent on opening it", "A command without the /, e.g. local; empty: nothing", editing?.switch ?: "")
-            servers = field("Servers", "Where it is there, comma-separated (economy, skyblock); empty: all", editing?.servers ?: "")
+            servers = field("Servers", "Where it is there, comma-separated, as the server names them; empty: all", editing?.servers ?: "")
             addRenderableWidget(
                 Button.builder(badgeLabel()) { b ->
                     badge = !badge

@@ -2,9 +2,7 @@ package dev.parley.compat
 
 import dev.parley.Parley
 import dev.parley.ParleyConfig
-import dev.parley.chat.ActionBarLines
 import dev.parley.chat.ChatFilters
-import dev.parley.chat.DmTabs
 import dev.parley.chat.Replacements
 import me.shedaniel.clothconfig2.api.AbstractConfigListEntry
 import me.shedaniel.clothconfig2.api.ConfigBuilder
@@ -76,7 +74,7 @@ object ParleySettings {
                 .setSaveConsumer { t.switch = it.trim().removePrefix("/") }
                 .build(),
             e.startStrField(text("Servers"), t.servers)
-                .setTooltip(text("Where it is there, comma-separated: economy, skyblock; empty for every server"))
+                .setTooltip(text("Where it is there, comma-separated, as the server names them; empty for every server"))
                 .setSaveConsumer { t.servers = it.trim() }
                 .build(),
             e.startBooleanToggle(text("Unread badge"), t.badge)
@@ -99,12 +97,8 @@ object ParleySettings {
 
     /** The config saved, and what is made from it again. */
     fun save() {
-        val c = Parley.config
-        c.save()
-        ChatFilters.reload(c)
-        ActionBarLines.reload(c)
-        Replacements.reload(c)
-        DmTabs.reload(c)
+        Parley.config.save()
+        Parley.reload()
     }
 
     /** Its categories: DMs, Chat tabs, Chat filters. */
@@ -226,7 +220,7 @@ object ParleySettings {
                 e.startBooleanToggle(text("Server messages in their own channel"), c.serverChannel)
                     .setDefaultValue(d.serverChannel)
                     .setTooltip(
-                        text("Warps, welcomes, chat games and the like go to # Server, so Global is players' chat."),
+                        text("Lines no player wrote go to # Server, so Global is players' chat."),
                         text("Answers to a command you just sent stay where you are"),
                     )
                     .setSaveConsumer { c.serverChannel = it }
@@ -279,7 +273,7 @@ object ParleySettings {
                     .setDefaultValue(d.dmReplyWithR)
                     .setTooltip(
                         text("In a player's tab, /r instead of /msg while they are who you last talked with"),
-                        text("since connecting: the server answers it faster. Off: always /msg"),
+                        text("since connecting, where the server has a reply command. Off: always the DM command"),
                     )
                     .setSaveConsumer { c.dmReplyWithR = it }
                     .build(),
