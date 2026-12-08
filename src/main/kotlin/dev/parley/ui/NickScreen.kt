@@ -4,6 +4,8 @@ import dev.pane.Theme
 import dev.parley.chat.DmTabs
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
+import dev.pane.FlatButton
+import dev.pane.FlatField
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -18,14 +20,14 @@ class NickScreen(private val name: String, private val back: () -> Unit) :
         val w = 160
         val x = (width - w) / 2
         val y = height / 2 - 20
-        box = EditBox(font, x, y, w, 20, title)
+        box = FlatField(font, x, y, w, 20, title)
         box.setMaxLength(32)
         box.value = DmTabs.nick(name) ?: ""
         box.setHint(Component.literal(name))
         addRenderableWidget(box)
         setInitialFocus(box)
-        addRenderableWidget(Button.builder(Component.literal("Save")) { save() }.bounds(x, y + 26, w / 2 - 2, 20).build())
-        addRenderableWidget(Button.builder(Component.literal("Cancel")) { onClose() }.bounds(x + w / 2 + 2, y + 26, w / 2 - 2, 20).build())
+        addRenderableWidget(FlatButton(x, y + 26, w / 2 - 2, 20, Component.literal("Save")) { save() }.apply { primary = true })
+        addRenderableWidget(FlatButton(x + w / 2 + 2, y + 26, w / 2 - 2, 20, Component.literal("Cancel")) { onClose() })
     }
 
     private fun save() {

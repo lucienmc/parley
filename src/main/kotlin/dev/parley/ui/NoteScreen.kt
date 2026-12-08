@@ -4,6 +4,8 @@ import dev.pane.Theme
 import dev.parley.chat.Notes
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
+import dev.pane.FlatButton
+import dev.pane.FlatField
 import net.minecraft.client.gui.components.MultiLineEditBox
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -22,8 +24,8 @@ class NoteScreen(private val name: String, private val back: () -> Unit) : Scree
         box.setValue(Notes.get(name) ?: "")
         addRenderableWidget(box)
         setInitialFocus(box)
-        addRenderableWidget(Button.builder(Component.literal("Save")) { save() }.bounds(x, y + h + 6, w / 2 - 2, 20).build())
-        addRenderableWidget(Button.builder(Component.literal("Cancel")) { onClose() }.bounds(x + w / 2 + 2, y + h + 6, w / 2 - 2, 20).build())
+        addRenderableWidget(FlatButton(x, y + h + 6, w / 2 - 2, 20, Component.literal("Save")) { save() }.apply { primary = true })
+        addRenderableWidget(FlatButton(x + w / 2 + 2, y + h + 6, w / 2 - 2, 20, Component.literal("Cancel")) { onClose() })
     }
 
     private fun save() {

@@ -60,10 +60,10 @@ object TabList {
         val text = if (ms <= 0) "?" else if (ms > 9999) "9999+" else ms.toString()
         val color = when {
             ms <= 0 -> Theme.FAINT
-            ms < 80 -> Theme.GREEN
-            ms < 150 -> Theme.YELLOW
-            ms < 300 -> Theme.GOLD
-            else -> Theme.RED
+            ms < 80 -> Theme.MONEY
+            ms < 150 -> Theme.TIME
+            ms < 300 -> Theme.WARN
+            else -> Theme.ARENA
         }
         g.pose().pushPose()
         g.pose().translate(0f, 0f, 100f)

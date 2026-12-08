@@ -560,7 +560,7 @@ object ChatApp {
         if (box.value.isNotEmpty()) {
             g.drawString(font, "✕", sx1 - 9, sy0 + 2, Theme.MUTED, false)
             val label = "${cache.size} found"
-            g.drawString(font, label, sx0 - 6 - font.width(label), 5, Theme.YELLOW, false)
+            g.drawString(font, label, sx0 - 6 - font.width(label), 5, Theme.TIME, false)
         } else if (!searchFocused) {
             Theme.big(g, font, "Ctrl+F", sx1 - 4 - font.width("Ctrl+F") * 0.6f, sy0 + 3.5f, Theme.FAINT, 0.6f, false)
         }

@@ -13,6 +13,8 @@ import net.minecraft.client.GuiMessage
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
+import dev.pane.FlatButton
+import dev.pane.FlatField
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -74,17 +76,15 @@ class FilterScreen @JvmOverloads constructor(private val parent: Screen, message
         ways.clear()
         for (s in suggestions) {
             ways += addRenderableWidget(
-                Button.builder(Component.empty()) { regex!!.value = s.regex }
-                    .bounds(x, y, w - 100, 20)
-                    .tooltip(Tooltip.create(Component.literal(s.regex)))
-                    .build(),
+                FlatButton(x, y, w - 100, 20, Component.empty()) { regex!!.value = s.regex }
+                    .also { it.setTooltip(Tooltip.create(Component.literal(s.regex))) },
             )
             y += ROW
         }
 
         y += 14
         val before = regex?.value ?: suggestions.firstOrNull()?.regex ?: ""
-        regex = EditBox(font, x + 1, y, w - 2, 18, Component.literal("Regex")).also {
+        regex = FlatField(font, x + 1, y, w - 2, 18, Component.literal("Regex")).also {
             it.setMaxLength(1024)
             it.value = before
             it.setResponder { refresh() }
@@ -93,7 +93,7 @@ class FilterScreen @JvmOverloads constructor(private val parent: Screen, message
 
         y += 36
         val nameBefore = name?.value ?: FilterSuggest.name(text)
-        name = EditBox(font, x + 1, y, w - 2, 18, Component.literal("Name")).also {
+        name = FlatField(font, x + 1, y, w - 2, 18, Component.literal("Name")).also {
             it.setMaxLength(64)
             it.value = nameBefore
             // an action bar line has no name: it is listed by what it finds
@@ -102,10 +102,11 @@ class FilterScreen @JvmOverloads constructor(private val parent: Screen, message
 
         val buttons = height - 28
         hide = addRenderableWidget(
-            Button.builder(Component.literal(if (actionBar) "Show there" else "Hide them")) { save() }.bounds(width / 2 - 104, buttons, 100, 20).build(),
+            FlatButton(width / 2 - 104, buttons, 100, 20, Component.literal(if (actionBar) "Show there" else "Hide them")) { save() }
+                .also { it.primary = true },
         )
         addRenderableWidget(
-            Button.builder(Component.literal("Cancel")) { onClose() }.bounds(width / 2 + 4, buttons, 100, 20).build(),
+            FlatButton(width / 2 + 4, buttons, 100, 20, Component.literal("Cancel")) { onClose() },
         )
         setInitialFocus(regex!!)
         refresh()
@@ -173,12 +174,12 @@ class FilterScreen @JvmOverloads constructor(private val parent: Screen, message
         y += 36
         val error = current.error
         if (error != null) {
-            g.drawString(font, Theme.fit(font, "Not a valid regex: $error", w), x, y, Theme.RED, false)
+            g.drawString(font, Theme.fit(font, "Not a valid regex: $error", w), x, y, Theme.ARENA, false)
         } else {
             val hides = (if (actionBar) "Takes " else "Hides ") + "${current.lines} of the ${chat.size} lines in your chat"
             g.drawString(font, hides, x, y, Theme.TEXT, false)
             if (current.players > 0) {
-                g.drawString(font, "  ⚠ ${current.players} by players", x + font.width(hides), y, Theme.GOLD, false)
+                g.drawString(font, "  ⚠ ${current.players} by players", x + font.width(hides), y, Theme.WARN, false)
             }
             y += 14
             for (sample in current.samples) {
@@ -193,7 +194,7 @@ class FilterScreen @JvmOverloads constructor(private val parent: Screen, message
     private fun drawCount(g: GuiGraphics, c: Count, at: Int, y: Int) {
         val lines = "${c.lines} line" + if (c.lines == 1) "" else "s"
         g.drawString(font, lines, at, y, Theme.MUTED, false)
-        if (c.players > 0) g.drawString(font, " ⚠ ${c.players}", at + font.width(lines), y, Theme.GOLD, false)
+        if (c.players > 0) g.drawString(font, " ⚠ ${c.players}", at + font.width(lines), y, Theme.WARN, false)
     }
 
     override fun isPauseScreen(): Boolean = false

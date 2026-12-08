@@ -8,6 +8,8 @@ import dev.parley.chat.ChatFilters
 import dev.parley.chat.DmTabs
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
+import dev.pane.FlatButton
+import dev.pane.FlatField
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -39,7 +41,7 @@ class ChannelScreen(
         fields.clear()
         var y = 44
         fun field(label: String, help: String, value: String, max: Int = 256): EditBox {
-            val box = EditBox(font, left, y + 10, w, 16, Component.literal(label))
+            val box = FlatField(font, left, y + 10, w, 16, Component.literal(label))
             box.setMaxLength(max)
             box.value = value
             addRenderableWidget(box)
@@ -56,23 +58,23 @@ class ChannelScreen(
             switch = field("Sent on opening it", "A command without the /, e.g. local; empty: nothing", editing?.switch ?: "")
             servers = field("Servers", "Where it is there, comma-separated, as the server names them; empty: all", editing?.servers ?: "")
             addRenderableWidget(
-                Button.builder(badgeLabel()) { b ->
+                FlatButton(left, y, w, 20, badgeLabel()) { b ->
                     badge = !badge
                     b.message = badgeLabel()
-                }.bounds(left, y, w, 20).build(),
+                },
             )
             y += 28
         }
         val buttons = if (editing != null && !global) 3 else 2
         val bw = (w - (buttons - 1) * 6) / buttons
         var bx = left
-        addRenderableWidget(Button.builder(Component.literal("Save")) { save() }.bounds(bx, y, bw, 20).build())
+        addRenderableWidget(FlatButton(bx, y, bw, 20, Component.literal("Save")) { save() }.apply { primary = true })
         bx += bw + 6
         if (editing != null && !global) {
-            addRenderableWidget(Button.builder(Component.literal("Delete channel")) { delete() }.bounds(bx, y, bw, 20).build())
+            addRenderableWidget(FlatButton(bx, y, bw, 20, Component.literal("Delete channel")) { delete() })
             bx += bw + 6
         }
-        addRenderableWidget(Button.builder(Component.literal("Cancel")) { onClose() }.bounds(bx, y, bw, 20).build())
+        addRenderableWidget(FlatButton(bx, y, bw, 20, Component.literal("Cancel")) { onClose() })
         setInitialFocus(fields.first().box)
     }
 
@@ -125,7 +127,7 @@ class ChannelScreen(
             g.drawString(font, f.label, left, f.box.y - 10, Theme.MUTED, false)
             g.drawString(font, Theme.fit(font, f.help, w), left, f.box.y + 18, Theme.FAINT, false)
         }
-        error?.let { g.drawCenteredString(font, it, width / 2, height - 20, Theme.RED) }
+        error?.let { g.drawCenteredString(font, it, width / 2, height - 20, Theme.ARENA) }
         super.render(g, mx, my, delta)
     }
 

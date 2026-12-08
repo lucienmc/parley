@@ -107,8 +107,8 @@ object ChatTabBar {
         val room = g.guiWidth() / 2 - 91 - 30 - 6
         val total = unread.sumOf { it.unread }
         val words = buildList {
-            if (total > 0) add("$total unread" to Theme.RED)
-            if (tp) add("⚑ Teleport request" to Theme.YELLOW)
+            if (total > 0) add("$total unread" to Theme.ARENA)
+            if (tp) add("⚑ Teleport request" to Theme.TIME)
         }
         val wordsW = words.sumOf { font.width(it.first) + 6 }
         val fits = maxOf(0, (room - 6 - wordsW) / step)
@@ -283,7 +283,7 @@ object ChatTabBar {
         } else {
             g.drawString(font, label, textX, y + 2, color, false)
         }
-        if (star) g.drawString(font, STAR, textX + font.width(label) + 3, y + 2, Theme.YELLOW, false)
+        if (star) g.drawString(font, STAR, textX + font.width(label) + 3, y + 2, Theme.SKYNET, false)
     }
 
     /** A 3px dot on the face's corner, outlined: green online, grey not. */
@@ -457,8 +457,8 @@ object ChatTabBar {
         val max = if (Parley.active()) DmTabs.room(typed) else MAX_CHAT
         val n = typed.length
         val color = when {
-            n > max -> Theme.RED
-            n >= max * 0.8 -> Theme.YELLOW
+            n > max -> Theme.ARENA
+            n >= max * 0.8 -> Theme.TIME
             else -> Theme.FAINT
         }
         val text = "$n/$max"

@@ -233,7 +233,7 @@ object MembersPanel {
         val colors = m.info?.let { NameColors.listColors(shown(it), m.name) } ?: Players.colors(m.name)
         val ping = if (m.online) ping(m.info!!.latency) else null
         val pingW = (ping?.let { font.width(it.first) * PING_SCALE }?.toInt() ?: 0) + if (unread) 6 else 0
-        if (unread) g.fill(x + w - 5 - pingW, y + 4, x + w - 2 - pingW, y + 7, Theme.YELLOW)
+        if (unread) g.fill(x + w - 5 - pingW, y + 4, x + w - 2 - pingW, y + 7, Theme.TIME)
         val textX = x + 3 + FACE + 4
         val label = DmTabs.nick(m.name) ?: m.name
         val fitted = Theme.fit(font, label, x + w - 5 - pingW - 3 - textX)
@@ -255,10 +255,10 @@ object MembersPanel {
 
     private fun ping(ms: Int): Pair<String, Int> = when {
         ms <= 0 -> "?" to Theme.FAINT
-        ms < 80 -> "$ms" to Theme.GREEN
-        ms < 150 -> "$ms" to Theme.YELLOW
-        ms < 300 -> "$ms" to Theme.GOLD
-        else -> "${minOf(ms, 9999)}" to Theme.RED
+        ms < 80 -> "$ms" to Theme.MONEY
+        ms < 150 -> "$ms" to Theme.TIME
+        ms < 300 -> "$ms" to Theme.WARN
+        else -> "${minOf(ms, 9999)}" to Theme.ARENA
     }
 
     private fun tooltip(m: Member): List<Component> {
