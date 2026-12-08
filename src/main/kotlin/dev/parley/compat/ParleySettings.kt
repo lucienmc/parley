@@ -135,6 +135,29 @@ object ParleySettings {
 
         builder.getOrCreateCategory(text("Chat look")).apply {
             addEntry(
+                e.startBooleanToggle(text("Open chat in a window"), c.chatWindow)
+                    .setDefaultValue(d.chatWindow)
+                    .setTooltip(text("In the middle of the screen, the game around it, instead of the whole screen"))
+                    .setSaveConsumer { c.chatWindow = it }
+                    .build(),
+            )
+            addEntry(
+                e.startIntSlider(text("Window width"), c.chatWindowWidth, 40, 100)
+                    .setDefaultValue(d.chatWindowWidth)
+                    .setTextGetter { text("$it%") }
+                    .setTooltip(text("Of the screen's width"))
+                    .setSaveConsumer { c.chatWindowWidth = it }
+                    .build(),
+            )
+            addEntry(
+                e.startIntSlider(text("Window height"), c.chatWindowHeight, 40, 100)
+                    .setDefaultValue(d.chatWindowHeight)
+                    .setTextGetter { text("$it%") }
+                    .setTooltip(text("Of the screen's height"))
+                    .setSaveConsumer { c.chatWindowHeight = it }
+                    .build(),
+            )
+            addEntry(
                 e.startIntSlider(text("Text size (open chat)"), c.textSize, 50, 200)
                     .setDefaultValue(d.textSize)
                     .setTextGetter { text("$it%") }

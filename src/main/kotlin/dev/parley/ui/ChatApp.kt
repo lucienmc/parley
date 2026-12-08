@@ -405,10 +405,12 @@ object ChatApp {
 
     @JvmStatic
     fun layout(width: Int, height: Int, input: EditBox) {
+        ChatFrame.update(width, height)
         if (focused()) {
-            input.x = left() + 12
-            input.y = height - 15
-            input.width = maxOf(20, right(width) - left() - 24 - COUNTER)
+            // on the screen: the input is the game's widget, drawn and clicked where it is
+            input.x = ChatFrame.x + left() + 12
+            input.y = ChatFrame.y + ChatFrame.h - 15
+            input.width = maxOf(20, right(ChatFrame.w) - left() - 24 - COUNTER)
             moved = true
         } else if (moved) {
             input.x = 4
@@ -420,7 +422,7 @@ object ChatApp {
 
     /** Where the length counter ends: the input field's right, inside it. */
     @JvmStatic
-    fun fieldRight(width: Int): Int = right(width) - 12
+    fun fieldRight(width: Int): Int = ChatFrame.x + right(ChatFrame.w) - 12
 
     @JvmStatic
     fun render(g: GuiGraphics, font: Font, width: Int, height: Int, mx: Int, my: Int) {
@@ -457,7 +459,7 @@ object ChatApp {
         maxScroll = maxOf(0, total - (bottom - top))
         scroll = scroll.coerceIn(0, maxScroll)
 
-        g.enableScissor(x0, HEADER, x1, bottom)
+        ChatFrame.scissor(g, x0, HEADER, x1, bottom)
         g.pose().pushPose()
         g.pose().translate(x0.toFloat(), bottom.toFloat(), 0f)
         g.pose().scale(textScale, textScale, 1f)
@@ -708,8 +710,9 @@ object ChatApp {
     fun click(screen: ChatScreen, input: EditBox, mx: Double, my: Double, button: Int): Boolean {
         if (!focused()) return false
         val mc = Minecraft.getInstance()
-        val width = screen.width
-        val height = screen.height
+        // in the frame's coordinates, as the mouse given
+        val width = ChatFrame.w
+        val height = ChatFrame.h
         val (sx0, sy0, sx1, sy1) = searchBox(right(width))
         if (mx >= sx0 && mx < sx1 && my >= sy0 && my < sy1) {
             // the cross clears; anywhere else in the box, it takes the keys
@@ -733,7 +736,7 @@ object ChatApp {
             GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> msgAt(my)?.let { mc.setScreen(FilterScreen(screen, GuiMessage(0, it.component, null, it.tag))) }
             GLFW.GLFW_MOUSE_BUTTON_RIGHT -> msgAt(my)?.let {
                 val many = selected.size > 1 && it in selected
-                PopupMenu.open(if (many) "${selected.size} messages" else null, if (many) selectionItems() else items(screen, it), mx.toInt(), my.toInt()) {
+                PopupMenu.open(if (many) "${selected.size} messages" else null, if (many) selectionItems() else items(screen, it), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y) {
                     // what it changed shows at once
                     cacheKey = emptyList()
                     mc.gui.chat.rescaleChat()

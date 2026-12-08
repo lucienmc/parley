@@ -89,6 +89,13 @@ class ParleyConfig {
     /** While chatting, the players online on the chat's right, as a members list. */
     var membersList = true
 
+    /** The open chat as a window in the screen's middle, the game around it, instead of the whole screen. */
+    var chatWindow = false
+
+    /** That window's size, in percent of the screen's: 40 to 100. */
+    var chatWindowWidth = 70
+    var chatWindowHeight = 75
+
     /** The open chat's messages, in percent of the game's text size: 50 to 200. */
     var textSize = 100
 

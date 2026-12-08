@@ -6,6 +6,7 @@ import dev.parley.chat.ChatKeys;
 import dev.parley.chat.DmTabs;
 import dev.parley.chat.Replacements;
 import dev.parley.ui.ChatApp;
+import dev.parley.ui.ChatFrame;
 import dev.parley.ui.ChatPeek;
 import dev.parley.ui.ChatTabBar;
 import dev.parley.ui.FilterScreen;
@@ -66,10 +67,16 @@ public abstract class ChatScreenMixin extends Screen {
     private void parley$renderTabs(GuiGraphics g, int mx, int my, float delta, CallbackInfo ci) {
         ChatApp.layout(width, height, input);
         ChatKeys.guard(input);
-        ChatApp.render(g, font, width, height, mx, my);
         ChatPeek.render(g, height);
-        ChatTabBar.render(g, font, height, mx, my);
-        MembersPanel.render(g, font, width, height, mx, my);
+        // the app's columns in its frame: the whole screen, or a window
+        int fx = ChatFrame.x, fy = ChatFrame.y, fw = ChatFrame.w, fh = ChatFrame.h;
+        ChatFrame.background(g);
+        g.pose().pushPose();
+        g.pose().translate(fx, fy, 0);
+        ChatApp.render(g, font, fw, fh, mx - fx, my - fy);
+        ChatTabBar.render(g, font, fh, mx - fx, my - fy);
+        MembersPanel.render(g, font, fw, fh, mx - fx, my - fy);
+        g.pose().popPose();
         PopupMenu.render(g, font, mx, my);
     }
 
@@ -85,8 +92,9 @@ public abstract class ChatScreenMixin extends Screen {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void parley$clickTab(double mx, double my, int button, CallbackInfoReturnable<Boolean> cir) {
         // an open menu first: it may lie over any panel
-        if (PopupMenu.click(mx, my) || ChatApp.click((ChatScreen) (Object) this, input, mx, my, button) || ChatTabBar.click(font, height, mx, my, button)
-                || MembersPanel.click(width, height, mx, my, button)) {
+        double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
+        if (PopupMenu.click(mx, my) || ChatApp.click((ChatScreen) (Object) this, input, lx, ly, button) || ChatTabBar.click(font, ChatFrame.h, lx, ly, button)
+                || MembersPanel.click(ChatFrame.w, ChatFrame.h, lx, ly, button)) {
             cir.setReturnValue(true);
             return;
         }
@@ -103,8 +111,9 @@ public abstract class ChatScreenMixin extends Screen {
     /** The wheel over the sidebar or the members list scrolls them, not the chat. */
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void parley$scrollPanels(double mx, double my, double delta, CallbackInfoReturnable<Boolean> cir) {
-        if (ChatTabBar.scroll(height, mx, my, delta) || MembersPanel.scroll(width, height, mx, my, delta)
-                || ChatApp.scroll(width, height, mx, my, delta)) cir.setReturnValue(true);
+        double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
+        if (ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)
+                || ChatApp.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)) cir.setReturnValue(true);
     }
 
     // Ctrl+Tab and Ctrl+Shift+Tab, as browsers switch tabs; Tab alone still completes
@@ -132,7 +141,7 @@ public abstract class ChatScreenMixin extends Screen {
                 return;
             }
             if (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN) {
-                ChatApp.page(height, key == GLFW.GLFW_KEY_PAGE_UP);
+                ChatApp.page(ChatFrame.h, key == GLFW.GLFW_KEY_PAGE_UP);
                 cir.setReturnValue(true);
                 return;
             }

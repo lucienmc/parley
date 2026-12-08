@@ -1,6 +1,7 @@
 package dev.parley.mixin;
 
 import dev.parley.ui.ChatApp;
+import dev.parley.ui.ChatFrame;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -37,7 +38,8 @@ public abstract class CommandSuggestionsMixin {
     private void parley$liftList(boolean narrate, CallbackInfo ci) {
         if (!(screen instanceof ChatScreen) || suggestions == null || !ChatApp.focused()) return;
         Rect2i rect = ((SuggestionsListAccess) (Object) suggestions).parley$rect();
-        rect.setY(rect.getY() - ChatApp.SUGGESTIONS_LIFT);
+        // and in a window, up to its bottom
+        rect.setY(rect.getY() - ChatApp.SUGGESTIONS_LIFT - (screen.height - ChatFrame.y - ChatFrame.h));
     }
 
     @Inject(method = "updateCommandInfo", at = @At("HEAD"))

@@ -201,7 +201,7 @@ object MembersPanel {
             box.render(g, mx, my, 0f)
             if (box.value.isNotEmpty()) g.drawString(font, "✕", bx1 - 9, by0 + 2, Theme.MUTED, false)
         }
-        g.enableScissor(x, top(wide), width, bottom)
+        ChatFrame.scissor(g, x, top(wide), width, bottom)
         for (e in entries) {
             when (e) {
                 is Section -> Theme.big(g, font, e.text, x + 6f, e.y + 5f, Theme.FAINT, 0.75f, false)
@@ -307,7 +307,7 @@ object MembersPanel {
         val name = row.member.name
         when (button) {
             GLFW.GLFW_MOUSE_BUTTON_LEFT -> DmTabs.message(name)
-            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(DmTabs.nick(name) ?: name, menu(name), mx.toInt(), my.toInt())
+            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(DmTabs.nick(name) ?: name, menu(name), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
         }
         return true
     }

@@ -115,6 +115,19 @@ object ChatTabBar {
         val shown = names.take(fits)
         val w = 4 + shown.size * step + wordsW + 1
         val y = g.guiHeight() - FACE - 5
+        // quiet (nothing unread, no request, nobody just came or went): see-through, out of the way
+        val now = System.currentTimeMillis()
+        for (name in favorites) {
+            val online = DmTabs.isOnline(name)
+            val was = lastOnline.put(name, online)
+            if (was != null && was != online) changedAt = now
+        }
+        val active = total > 0 || tp || now - changedAt < ACTIVE_MS
+        val target = if (active) 1f else IDLE_ALPHA
+        fade += (target - fade) * 0.15f
+        if (kotlin.math.abs(target - fade) < 0.01f) fade = target
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend()
+        g.setColor(1f, 1f, 1f, fade)
         // the box glows red while something is unread
         val pulse = (0.5 + 0.5 * kotlin.math.sin(System.currentTimeMillis() / 250.0)).toFloat()
         if (total > 0 || tp) {
@@ -135,10 +148,23 @@ object ChatTabBar {
             x += step
         }
         for ((text, color) in words) {
-            g.drawString(font, text, x + 1, y + (FACE - 8) / 2, color, true)
+            g.drawString(font, text, x + 1, y + (FACE - 8) / 2, color, false)
             x += font.width(text) + 6
         }
+        g.flush()
+        g.setColor(1f, 1f, 1f, 1f)
     }
+
+    /** The favorites' last online state, to see one come or go. */
+    private val lastOnline = HashMap<String, Boolean>()
+    private var changedAt = 0L
+    private var fade = 1f
+
+    /** How long a favorite coming or going keeps the widget bright. */
+    private const val ACTIVE_MS = 8_000L
+
+    /** The widget's opacity with nothing to tell. */
+    private const val IDLE_ALPHA = 0.4f
 
     // ---- while chatting: the sidebar
 
@@ -213,7 +239,7 @@ object ChatTabBar {
         g.fill(0, 0, SIDE, bottom, Theme.PANEL)
         g.fill(0, 0, SIDE, bottom, SIDE_SHADE)
         g.fill(0, 0, 2, bottom, Theme.ACCENT)
-        g.enableScissor(0, 0, SIDE, bottom)
+        ChatFrame.scissor(g, 0, 0, SIDE, bottom)
         for (e in entries) {
             when (e) {
                 is Title -> {
@@ -369,7 +395,7 @@ object ChatTabBar {
         when (button) {
             GLFW.GLFW_MOUSE_BUTTON_LEFT -> DmTabs.select(tab)
             GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> if (tab != null) DmTabs.close(tab)
-            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(tab?.let { DmTabs.label(it) } ?: GLOBAL, items(tab), mx.toInt(), my.toInt())
+            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(tab?.let { DmTabs.label(it) } ?: GLOBAL, items(tab), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
         }
         return true
     }
