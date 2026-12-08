@@ -25,6 +25,9 @@ interface ServerProfile {
     /** The command that ignores a player on this server, without the "/"; null where there is none. */
     fun ignoreCommand(name: String): String? = null
 
+    /** Its chat's words a translation keeps as they are, with what they mean: "is = island", "tp = teleport". */
+    fun glossary(): List<String> = emptyList()
+
     /** The longest command the server takes. */
     val maxCommand: Int get() = 256
 }

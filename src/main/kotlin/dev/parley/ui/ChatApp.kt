@@ -15,6 +15,7 @@ import dev.parley.chat.ChatLine
 import dev.parley.chat.DmTabs
 import dev.parley.chat.FilterSuggest
 import dev.parley.chat.ServerSenders
+import dev.parley.chat.Speakers
 import dev.parley.chat.Translate
 import net.minecraft.ChatFormatting
 import net.minecraft.client.GuiMessage
@@ -99,7 +100,9 @@ object ChatApp {
         if (tag != null && tag.logTag() == "Restored") return
         if (Parley.active()) ChatHistory.load()?.let { earlier -> earlier.asReversed().forEach { all.addFirst(it) } }
         val now = System.currentTimeMillis()
-        all.addLast(Msg(message, tag, now, now - commandAt < REPLY_MS))
+        val m = Msg(message, tag, now, now - commandAt < REPLY_MS)
+        all.addLast(m)
+        autoTranslate(m)
         while (all.size > KEPT) all.removeFirst()
         if (Parley.active()) ChatHistory.changed()
     }
@@ -261,7 +264,7 @@ object ChatApp {
 
     private fun blocks(font: Font, width: Int): List<Block> {
         val tab = DmTabs.selected()
-        val key = listOf(tab, all.size, all.lastOrNull(), tab?.messages()?.lastOrNull(), DmTabs.pendingVersion, query, width, searching, Translate.version, translated.size)
+        val key = listOf(tab, all.size, all.lastOrNull(), tab?.messages()?.lastOrNull(), DmTabs.pendingVersion, query, width, searching, Translate.version, translatedVersion)
         if (key == cacheKey) return cache
         val msgs = channel().filter { !searching || matches(it, query) }.takeLast(400)
         val out = ArrayList<Block>(msgs.size)
@@ -272,7 +275,7 @@ object ChatApp {
                 m.at - prev.at < GROUP_MS && !searching
             val body = times(if (sender != null) body(m) else m.component, times)
             val lines = font.split(body, width - INDENT - 6).toMutableList()
-            if (translated[m] == true) lines += font.split(translation(m), width - INDENT - 6)
+            if (shownTranslated(m)) lines += font.split(translation(m), width - INDENT - 6)
             out += Block(m, sender != null && !grouped, lines)
             prev = m
         }
@@ -329,6 +332,7 @@ object ChatApp {
         val text = when {
             r == null || (r.text == null && r.error == null) -> "Translating…"
             r.error != null -> "Couldn't translate: ${r.error}"
+            r.from == Translate.targetCode() && r.text.equals(plain(m).trim(), ignoreCase = true) -> "Already in your language"
             else -> "${r.text}  (${r.from ?: "?"})"
         }
         return Component.literal("↳ $text").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)
@@ -592,8 +596,31 @@ object ChatApp {
     /** What a message's text is, without who said it: what is copied and translated. */
     private fun plain(m: Msg): String = m.line?.message ?: m.text
 
-    /** Messages shown translated, under their text. */
+    /** Messages asked to be shown translated (true) or as they are (false), under their text. */
     private val translated = java.util.WeakHashMap<Msg, Boolean>()
+    private var translatedVersion = 0
+
+    /** Messages translated as they came, shown so once that is back and is in another language. */
+    private val autoTranslated = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Msg, Boolean>())
+
+    private fun shownTranslated(m: Msg): Boolean = translated[m] ?: (m in autoTranslated && autoReady(m))
+
+    private fun autoReady(m: Msg): Boolean {
+        val r = Translate.get(plain(m)) ?: return false
+        val text = r.text ?: return false
+        return r.from != Translate.targetCode() && !text.equals(plain(m).trim(), ignoreCase = true)
+    }
+
+    /** A player's message, with a local model: sent to it if [Speakers] says it may need translating. */
+    private fun autoTranslate(m: Msg) {
+        if (!Parley.active() || !Parley.config.autoTranslate || !Translate.local() || !m.player) return
+        val sender = m.sender ?: return
+        if (m.line?.type == ChatLine.Type.SENT || sender.equals(Minecraft.getInstance().user.name, ignoreCase = true)) return
+        val text = plain(m)
+        if (!Speakers.wants(sender, text, Translate.targetCode())) return
+        autoTranslated += m
+        Translate.request(text, auto = true, speaker = sender)
+    }
 
     private fun items(screen: ChatScreen, m: Msg): List<PopupMenu.Item> {
         val mc = Minecraft.getInstance()
@@ -612,11 +639,15 @@ object ChatApp {
             out += PopupMenu.Item("Copy whole line", "⎘") { mc.keyboardHandler.clipboard = m.text }
             out += PlayerMenu.copyName(sender)
         }
-        out += if (translated[m] == true) {
-            PopupMenu.Item("Show original", "↶") { translated -= m }
+        out += if (shownTranslated(m)) {
+            PopupMenu.Item("Show original", "↶") {
+                translated[m] = false
+                translatedVersion++
+            }
         } else {
             PopupMenu.Item("Translate", "文") {
                 translated[m] = true
+                translatedVersion++
                 Translate.request(plain(m))
             }
         }
@@ -903,7 +934,8 @@ object ChatApp {
             val sender = m.sender
             val colored = if (sender != null) NameColors.colors(sender, m.component)?.let { NameColors.recolor(m.component, sender, it) } ?: m.component else m.component
             val shown = times(if (m.dm) dmLine(m) else colored, times)
-            val parts = font.split(shown, w - indent - 2)
+            val parts = font.split(shown, w - indent - 2) +
+                (if (shownTranslated(m)) font.split(translation(m), w - indent - 2) else emptyList())
             for ((i, seq) in parts.withIndex().reversed()) {
                 if (lines >= maxLines) break
                 y -= lineH

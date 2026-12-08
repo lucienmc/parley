@@ -207,16 +207,6 @@ object ParleySettings {
                     .build(),
             )
             addEntry(
-                e.startStrField(text("DeepL API key"), c.deeplKey)
-                    .setDefaultValue(d.deeplKey)
-                    .setTooltip(
-                        text("For Translate, when you right-click a message. A free key: deepl.com/pro-api,"),
-                        text("DeepL API Free, 500,000 characters a month. Only that message's text is sent"),
-                    )
-                    .setSaveConsumer { c.deeplKey = it.trim() }
-                    .build(),
-            )
-            addEntry(
                 e.startBooleanToggle(text("Server messages in their own channel"), c.serverChannel)
                     .setDefaultValue(d.serverChannel)
                     .setTooltip(
@@ -337,6 +327,55 @@ object ParleySettings {
                     .setCellErrorSupplier { error(Replacements.invalid(it)) }
                     .setExpanded(true)
                     .setSaveConsumer { c.replacements = ArrayList(it) }
+                    .build(),
+            )
+        }
+
+        builder.getOrCreateCategory(text("Translation")).apply {
+            addEntry(
+                e.startStrField(text("Local model"), c.translateModel)
+                    .setDefaultValue(d.translateModel)
+                    .setTooltip(
+                        text("An Ollama model on this computer, as \"qwen2.5:3b\": nothing leaves it."),
+                        text("Install Ollama, then: ollama pull qwen2.5:3b. Empty: DeepL, on asking only"),
+                    )
+                    .setSaveConsumer { c.translateModel = it.trim() }
+                    .build(),
+            )
+            addEntry(
+                e.startBooleanToggle(text("Translate messages as they come"), c.autoTranslate)
+                    .setDefaultValue(d.autoTranslate)
+                    .setTooltip(
+                        text("With a local model: players' messages in another language than the game's,"),
+                        text("translated under them. Who writes what is learned as they talk"),
+                    )
+                    .setSaveConsumer { c.autoTranslate = it }
+                    .build(),
+            )
+            addEntry(
+                e.startStrList(text("Glossary"), c.glossary)
+                    .setDefaultValue(d.glossary)
+                    .setTooltip(
+                        text("Words kept as they are, with what they mean: \"is = island\"."),
+                        text("On top of the server's own"),
+                    )
+                    .setSaveConsumer { c.glossary = ArrayList(it) }
+                    .build(),
+            )
+            addEntry(
+                e.startStrField(text("Ollama address"), c.translateUrl)
+                    .setDefaultValue(d.translateUrl)
+                    .setSaveConsumer { c.translateUrl = it.trim() }
+                    .build(),
+            )
+            addEntry(
+                e.startStrField(text("DeepL API key"), c.deeplKey)
+                    .setDefaultValue(d.deeplKey)
+                    .setTooltip(
+                        text("Without a local model, for Translate when you right-click a message. A free key:"),
+                        text("deepl.com/pro-api, DeepL API Free, 500,000 characters a month. Only that message is sent"),
+                    )
+                    .setSaveConsumer { c.deeplKey = it.trim() }
                     .build(),
             )
         }
