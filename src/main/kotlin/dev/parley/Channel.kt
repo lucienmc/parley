@@ -19,6 +19,9 @@ abstract class Channel(val name: String, val short: String) {
     /** Its unread count as a red badge rather than a dim number. */
     open fun badge(): Boolean = false
 
+    /** The command, without its /, that what is typed while it is open goes behind; null to send it as chat. */
+    open fun prefix(): String? = null
+
     /** What its right-click menu offers. */
     open fun menu(): List<PopupMenu.Item> = emptyList()
 }

@@ -123,6 +123,8 @@ object DmTabs {
     fun outgoing(text: String): String? {
         if (!Parley.active()) return null
         val tab = selected() ?: return null
+        // a channel with its own command: what is typed goes behind it
+        tab.channel?.prefix()?.let { return ("$it " + text).take(MAX_COMMAND) }
         if (tab.isCustom) {
             ownSent = Sent(tab, text, System.currentTimeMillis())
             return null
@@ -172,7 +174,9 @@ object DmTabs {
     @JvmStatic
     fun room(typed: String): Int {
         val tab = selected()
-        if (typed.startsWith("/") || tab == null || tab.isCustom) return MAX_COMMAND
+        if (typed.startsWith("/") || tab == null) return MAX_COMMAND
+        tab.channel?.prefix()?.let { return MAX_COMMAND - it.length - 1 }
+        if (tab.isCustom) return MAX_COMMAND
         return MAX_COMMAND - dmPrefix(tab).length
     }
 
