@@ -41,11 +41,11 @@ object ChatFrame {
         y = (height - h) / 2
     }
 
-    /** A window's edge, under what the columns draw. */
+    /** A window's edge, a line around it: what is inside is the columns', as see-through as the settings say. */
     @JvmStatic
     fun background(g: GuiGraphics) {
         if (!windowed()) return
-        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, Theme.TRACK)
+        g.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.TRACK)
     }
 
     /** A scissor in the frame's coordinates: the game's own takes the screen's, whatever the pose. */
