@@ -154,7 +154,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         toggles(g, f, tx, y, mx, my, tips, bell = false)
         val nx = fx + 31
         name(g, font, f, nx, y + 1, tx - 4 - nx, 1.25f, mx, my)
-        status(g, font, f, nx, y + 16)
+        status(g, font, f, nx, y + 16, tx - 4 - nx)
     }
 
     /** The side's top: a bigger face, the name and status under it, your marks and the tab's alerts in a row. */
@@ -163,7 +163,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         Slots.face(g, name, fx, y, 32)
         UserCards.dot(g, fx, y, 32, f.online)
         name(g, font, f, fx, y + 36, w - 2 * pad - 2, 1f, mx, my)
-        status(g, font, f, fx, y + 47)
+        status(g, font, f, fx, y + 47, w - 2 * pad - 2)
         toggles(g, f, fx, y + 58, mx, my, tips, bell = true)
     }
 
@@ -186,23 +186,40 @@ class ProfileView(val name: String, private val mode: Mode) {
         }
     }
 
-    /** Small: the real name under a nick, the rank as a pill, ping as bars and ms; or offline. */
-    private fun status(g: GuiGraphics, font: Font, f: UserCards.Facts, x: Int, y: Int) {
+    /**
+     * Small, in [room] wide: the real name under a nick, the rank as a pill, ping as bars and ms; or offline. Short
+     * of room, the ms go first, then the real name and the rank are cut; the bars stay.
+     */
+    private fun status(g: GuiGraphics, font: Font, f: UserCards.Facts, x: Int, y: Int, room: Int) {
+        fun w(text: String) = (font.width(text) * SMALL).toInt()
+        fun cut(text: String, width: Int) = Theme.fit(font, text, (width / SMALL).toInt())
+        val ms = f.ping?.let { "$it ms" }
+        // what the bars, and the ms if they fit, take at the end
+        val end = if (f.online) BARS else w("offline")
+        val nameW = if (f.nick != null) w(name) + 4 else 0
+        val rankW = f.rank?.let { w(it) + 6 + 4 } ?: 0
+        val showMs = f.online && ms != null && nameW + rankW + end + w(ms) + 2 <= room
+        var left = room - end - (if (showMs) w(ms!!) + 2 else 0)
         var lx = x
         if (f.nick != null) {
-            Theme.big(g, font, name, lx.toFloat(), y + 0.5f, Theme.FAINT, SMALL, false)
-            lx += (font.width(name) * SMALL).toInt() + 4
+            // the rank keeps at least a few letters' room
+            val shown = cut(name, minOf(w(name), left - minOf(rankW, MIN_RANK) - 4))
+            Theme.big(g, font, shown, lx.toFloat(), y + 0.5f, Theme.FAINT, SMALL, false)
+            lx += w(shown) + 4
+            left -= w(shown) + 4
         }
         f.rank?.let { rank ->
-            val pw = (font.width(rank) * SMALL).toInt() + 6
-            g.fill(lx, y - 1, lx + pw, y + 8, Theme.alpha(f.color, 0x30))
-            Theme.big(g, font, rank, lx + 3f, y + 0.5f, f.color, SMALL, false)
-            lx += pw + 4
+            val shown = cut(rank, left - 6 - 4)
+            if (shown.length > 1) {
+                val pw = w(shown) + 6
+                g.fill(lx, y - 1, lx + pw, y + 8, Theme.alpha(f.color, 0x30))
+                Theme.big(g, font, shown, lx + 3f, y + 0.5f, f.color, SMALL, false)
+                lx += pw + 4
+            }
         }
         if (f.online) {
             UserCards.bars(g, lx, y, f.ping)
-            lx += 11
-            f.ping?.let { Theme.big(g, font, "$it ms", lx.toFloat(), y + 0.5f, Theme.FAINT, SMALL, false) }
+            if (showMs) Theme.big(g, font, ms!!, lx + BARS.toFloat(), y + 0.5f, Theme.FAINT, SMALL, false)
         } else {
             Theme.big(g, font, "offline", lx.toFloat(), y + 0.5f, Theme.FAINT, SMALL, false)
         }
@@ -373,5 +390,11 @@ class ProfileView(val name: String, private val mode: Mode) {
         const val SMALL = 0.75f
         const val META = 0.75f
         const val COPIED_MS = 1500L
+
+        /** The ping bars' width, and the gap after them. */
+        const val BARS = 11
+
+        /** Room kept for the rank when the real name is cut. */
+        const val MIN_RANK = 30
     }
 }
