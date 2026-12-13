@@ -10,8 +10,10 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 - **Parley knows no server.** A server is plugged in through `dev.parley.Parley`'s API (`ServerProfile`,
   `Channel`s, listeners, menus, `defaults`); with none it falls back to `VanillaProfile`.
 - skyblock.net's is the module `skyblock/` (mod `parley-skyblock`, `dev.parley.skyblock`): its profile, Local,
-  spam filters, glossary. It bundles Parley, so installing it alone is enough. Which of the network's servers we are
-  on it cannot tell itself yet: `SkyblockNet.subServer` is a hook, set by Skynet.
+  spam filters, glossary, and which of the network's servers we are on (`PlayerLists`, from api.skyblock.net). It
+  bundles Parley, so installing it alone is enough. Skynet reads the server from it.
+- The goal: no server's code at all, a server a config file Parley reads. Until then, write a server's knowledge as
+  data (patterns, URLs, names) given to generic code, as `PlayerLists` is, so it can move into such a file.
 - `../skyblocknet-economy` takes this folder in as `:parley` and `skyblock/` as `:parley-skyblock`; its glue
   (`SkyblockChat.kt`) adds Skynet's part (# Arena, AFK replies). A change to the API is a change there too.
 - `build.gradle` names its plugins without versions: they are in `settings.gradle`, used only when Parley is the root.

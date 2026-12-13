@@ -5,19 +5,24 @@ import dev.parley.ParleyConfig
 import dev.parley.ParleyConfig.ChatFilter
 import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
+import net.minecraft.client.Minecraft
 
-/** skyblock.net in Parley: how its chat looks ([SkyblockProfile]) and Parley's settings as it wants them. */
+/** skyblock.net in Parley: how its chat looks ([SkyblockProfile]), which of its servers we are on, Parley's settings as it wants them. */
 object SkyblockNet : ClientModInitializer {
-    /**
-     * Which of the network's servers we are on (economy, skyblock, mobarena); null while unknown. Nothing here can
-     * tell yet: another mod that knows sets it. Until then, channels set for some servers only (Local) stay hidden.
-     */
-    @JvmStatic
-    var subServer: () -> String? = { null }
+    /** skyblock.net's servers we can tell apart, by the player lists api.skyblock.net publishes. */
+    val lists = PlayerLists("https://api.skyblock.net/gamemode/{server}", listOf("economy", "skyblock", "mobarena"))
+
+    /** Which of the network's servers we are on: economy, skyblock or mobarena; null for another, or while unknown. */
+    fun subServer(): String? = lists.current
+
+    /** Whether we are connected to skyblock.net. */
+    fun onNetwork(): Boolean = Minecraft.getInstance().currentServer?.ip?.lowercase()?.let(SkyblockProfile::matches) == true
 
     override fun onInitializeClient() {
         // Parley starts in no set order with this: its config is read once all have
         ClientLifecycleEvents.CLIENT_STARTED.register { register() }
+        ClientTickEvents.END_CLIENT_TICK.register { mc -> lists.tick(mc, mc.level != null && onNetwork()) }
     }
 
     private fun register() {
