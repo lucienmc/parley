@@ -7,7 +7,8 @@ import java.util.regex.PatternSyntaxException
 
 /**
  * Corrections to what you send, by the config's "regex => replacement" lines: in chat, and in the message
- * of a DM command. Other commands are sent as typed. The replacement may use $1 for a group.
+ * of a DM command. Other commands are sent as typed. The replacement may use $1 for a group. A DM command typed
+ * (/msg, /r...) also gets what the server needs ([dev.parley.ServerProfile.dmMessage]), as a DM tab's do.
  */
 object Replacements {
     const val ARROW = " => "
@@ -43,16 +44,27 @@ object Replacements {
 
     /** What is sent for what was typed. */
     @JvmStatic
-    fun outgoing(typed: String): String = outgoing(rules, typed)
+    fun outgoing(typed: String): String {
+        val corrected = outgoing(rules, typed)
+        val (command, message) = dmParts(corrected) ?: return corrected
+        return command + Parley.profile().dmMessage(message)
+    }
+
+    /** A typed DM command cut into its command (with the name and the space) and its message; null for anything else. */
+    internal fun dmParts(typed: String): Pair<String, String>? {
+        if (!typed.startsWith("/")) return null
+        for (command in listOf(DM_COMMAND, REPLY_COMMAND)) {
+            val m = command.matcher(typed)
+            if (m.matches()) return m.group(1) to m.group(2)
+        }
+        return null
+    }
 
     fun outgoing(rules: List<Rule>, typed: String): String {
         if (rules.isEmpty()) return typed
         if (!typed.startsWith("/")) return apply(rules, typed)
-        for (command in listOf(DM_COMMAND, REPLY_COMMAND)) {
-            val m = command.matcher(typed)
-            if (m.matches()) return m.group(1) + apply(rules, m.group(2))
-        }
-        return typed
+        val (command, message) = dmParts(typed) ?: return typed
+        return command + apply(rules, message)
     }
 
     internal fun apply(rules: List<Rule>, text: String): String = rules.fold(text) { acc, rule ->

@@ -42,6 +42,8 @@ class PresetProfile(val preset: ServerPreset, val name: String = preset.name, va
     override fun dmPrefix(name: String, reply: Boolean): String =
         preset.commands.reply?.takeIf { reply } ?: preset.commands.dm.replace("{name}", name)
 
+    override fun dmMessage(text: String): String = if (preset.commands.doubleQuotes) doubleQuotes(text) else text
+
     override fun subServer(): String? = lists?.current
 
     override fun isServerLine(line: ChatLine): Boolean {
@@ -67,7 +69,12 @@ class PresetProfile(val preset: ServerPreset, val name: String = preset.name, va
             .getOrNull()
     }
 
-    private companion object {
-        fun group(m: MatchResult, name: String): String? = runCatching { (m.groups as MatchNamedGroupCollection)[name]?.value }.getOrNull()
+    internal companion object {
+        private val QUOTES = Regex("\"+")
+
+        /** Each lone `"` doubled; quotes already doubled kept: a run of them made even. */
+        fun doubleQuotes(text: String): String = QUOTES.replace(text) { if (it.value.length % 2 == 1) it.value + "\"" else it.value }
+
+        private fun group(m: MatchResult, name: String): String? = runCatching { (m.groups as MatchNamedGroupCollection)[name]?.value }.getOrNull()
     }
 }

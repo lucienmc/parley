@@ -85,4 +85,9 @@ class SkyblockProfileTest {
         assertEquals("global", Skyblock.profile.switchRefused("Hey! Sorry, but you can't use /global here."))
         assertNull(Skyblock.profile.switchRefused("Enabled Global Chat."))
     }
+
+    @Test
+    fun dmQuotesDoubled() {
+        assertEquals("he said \"\"hi\"\"", Skyblock.profile.dmMessage("he said \"hi\""))
+    }
 }

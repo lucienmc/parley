@@ -16,6 +16,9 @@ interface ServerProfile {
     /** What a DM to [name] is sent behind, without the "/": [reply] when they are who the server replies to. */
     fun dmPrefix(name: String, reply: Boolean): String = "msg $name "
 
+    /** A DM's message as it must be sent for the server to show [text] as typed. */
+    fun dmMessage(text: String): String = text
+
     /** Which of the network's servers we are on ("economy", "skywars"), for channels there on some only. */
     fun subServer(): String? = null
 

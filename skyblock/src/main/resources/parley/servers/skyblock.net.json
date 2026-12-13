@@ -12,6 +12,7 @@
     "dm": "msg {name} ",
     "reply": "r ",
     "ignore": "ignore {name}",
+    "doubleQuotes": true,
     "switchAnswer": "^Enabled .+ Chat\\.",
     "switchRefused": "^Hey! Sorry, but you can't use /(?<command>\\S+) here\\."
   },

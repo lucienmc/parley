@@ -130,8 +130,9 @@ object DmTabs {
             ownSent = Sent(tab, text, System.currentTimeMillis())
             return null
         }
-        val command = (dmPrefix(tab) + text).take(MAX_COMMAND)
-        pending += Pending(tab.name, command.removePrefix(dmPrefix(tab)), System.currentTimeMillis())
+        val command = (dmPrefix(tab) + Parley.profile().dmMessage(text)).take(MAX_COMMAND)
+        // as typed, which is what the server's echo shows
+        pending += Pending(tab.name, text, System.currentTimeMillis())
         pendingVersion++
         return command
     }
@@ -178,7 +179,8 @@ object DmTabs {
         if (typed.startsWith("/") || tab == null) return MAX_COMMAND
         tab.channel?.prefix()?.let { return MAX_COMMAND - it.length - 1 }
         if (tab.isCustom) return MAX_COMMAND
-        return MAX_COMMAND - dmPrefix(tab).length
+        // what the server needs added to the message (doubled quotes) counts too
+        return MAX_COMMAND - dmPrefix(tab).length - (Parley.profile().dmMessage(typed).length - typed.length)
     }
 
     /** What was last typed in a custom tab, so its echo, which comes once the chat has closed, isn't counted unread. */
