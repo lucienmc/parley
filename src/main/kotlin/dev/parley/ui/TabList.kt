@@ -1,5 +1,6 @@
 package dev.parley.ui
 
+import dev.pane.ScrollBar
 import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.chat.DmTabs
@@ -70,10 +71,13 @@ object TabList {
 
     // ---- scrolled, and clicked once opened as a screen ([TabListScreen])
 
-    /** How far down the list is scrolled, in its own (scaled) pixels; how far it can go. */
-    private var scroll = 0
-    private var maxScroll = 0
+    /** How far down the list is scrolled, in its own (scaled) pixels, and its bar. */
+    private val bar = ScrollBar()
     private var lastFrame = 0L
+
+    /** The scale and the panel's right edge, as last drawn: where the bar is, in the list's own pixels. */
+    private var lastScale = 1f
+    private var barX = 0
 
     /** The players drawn this frame, where they are on screen. */
     private val cells = ArrayList<Pair<IntArray, String>>()
@@ -88,13 +92,14 @@ object TabList {
 
     /** The wheel, or a key, moves the list by [rows] (down for more than 0). */
     @JvmStatic
-    fun scrollBy(rows: Double) {
-        scroll = (scroll + (rows * ROW * 3).toInt()).coerceIn(0, maxScroll)
-    }
+    fun scrollBy(rows: Double) = bar.by((rows * ROW * 3).toInt())
 
     internal fun scrollTo(top: Boolean) {
-        scroll = if (top) 0 else maxScroll
+        bar.scroll = if (top) 0 else bar.max
     }
+
+    /** A press on the bar, on screen: dragged from there. */
+    internal fun pressBar(mx: Double, my: Double): Boolean = bar.press(barX, mx / lastScale, my / lastScale)
 
     /** The player drawn at a screen point. */
     internal fun playerAt(mx: Double, my: Double): String? =
@@ -124,7 +129,7 @@ object TabList {
     ) {
         val now = System.currentTimeMillis()
         // Tab let go and pressed again: from the top
-        if (now - lastFrame > 300) scroll = 0
+        if (now - lastFrame > 300) bar.reset()
         lastFrame = now
         this.cells.clear()
         val height = g.guiHeight()
@@ -178,14 +183,15 @@ object TabList {
         val hintH = if (hint != null) HINT else 0
         val panelH = minOf(layoutH + hintH, vh)
         val viewH = panelH - hintH
-        maxScroll = maxOf(0, layoutH - viewH)
-        scroll = scroll.coerceIn(0, maxScroll)
+        bar.place(MARGIN, MARGIN + viewH, layoutH)
 
         val panelW = innerW + PAD * 2
         val px = ((width / scale).toInt() - panelW) / 2
         panel = intArrayOf((px * scale).toInt(), (MARGIN * scale).toInt(), ((px + panelW) * scale).toInt(), ((MARGIN + panelH) * scale).toInt())
         val smx = mx / scale
         val smy = my / scale
+        lastScale = scale
+        barX = px + panelW
 
         g.pose().pushPose()
         // over the rest of the HUD (the scoreboard, other mods'), whatever is drawn after it
@@ -196,7 +202,7 @@ object TabList {
         val top = MARGIN
         val bottom = MARGIN + viewH
         g.enableScissor(panel[0], panel[1], panel[2], (bottom * scale).toInt())
-        var y = MARGIN + PAD - scroll
+        var y = MARGIN + PAD - bar.scroll
 
         // the server's header, as it colors it
         for (line in headerLines) {
@@ -245,15 +251,7 @@ object TabList {
         }
         g.disableScissor()
 
-        // scrolled: a bar on the right, its thumb where the view is
-        if (maxScroll > 0) {
-            val bx = px + panelW - 4
-            g.fill(bx, top + 2, bx + 2, bottom - 2, Theme.TRACK)
-            val track = viewH - 4
-            val thumb = maxOf(12, track * viewH / layoutH)
-            val ty = top + 2 + ((track - thumb) * scroll / maxScroll)
-            g.fill(bx, ty, bx + 2, ty + thumb, Theme.MUTED)
-        }
+        bar.render(g, barX, smx.toInt(), smy.toInt())
         if (hint != null) {
             g.fill(px, bottom, px + panelW, bottom + 1, Theme.TRACK)
             Theme.big(g, font, hint, x.toFloat(), bottom + 3.5f, Theme.FAINT, 0.75f, false)

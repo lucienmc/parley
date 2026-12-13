@@ -45,6 +45,7 @@ class TabListScreen : Screen(Component.literal("Players")) {
 
     override fun mouseClicked(mx: Double, my: Double, button: Int): Boolean {
         if (PopupMenu.click(mx, my)) return true
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && TabList.pressBar(mx, my)) return true
         val name = TabList.playerAt(mx, my)
         val (x0, y0, x1, y1) = TabList.panel
         when {

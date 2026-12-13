@@ -92,7 +92,7 @@ public abstract class ChatComponentMixin implements ChatAccess {
     // ---- where the chat really is drawn, which other mods may move: the tabs go over it
 
     private GuiGraphics parley$graphics;
-    private float parley$left, parley$right, parley$bottom, parley$top;
+    private float parley$left, parley$bottom, parley$top;
     private boolean parley$drawn;
 
     /** Drawn by the chat app instead. */
@@ -115,7 +115,6 @@ public abstract class ChatComponentMixin implements ChatAccess {
     private void parley$startFrame(GuiGraphics g, int tick, int mx, int my, CallbackInfo ci) {
         parley$graphics = g;
         parley$drawn = false;
-        parley$right = Float.NEGATIVE_INFINITY;
     }
 
     /** Each line's background, newest and lowest first: the first is the chat's bottom, the last its top. */
@@ -130,14 +129,6 @@ public abstract class ChatComponentMixin implements ChatAccess {
             parley$drawn = true;
         }
         return y2;
-    }
-
-    /** Each line's background's right end: the chat's right edge. */
-    @ModifyArg(method = "render", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphics;fill(IIIII)V", ordinal = 0), index = 2)
-    private int parley$lineRight(int x2) {
-        if (parley$graphics != null) parley$right = Math.max(parley$right, parley$screen(x2, 0).x());
-        return x2;
     }
 
     @ModifyArg(method = "render", at = @At(value = "INVOKE",
@@ -155,7 +146,7 @@ public abstract class ChatComponentMixin implements ChatAccess {
     @Inject(method = "render", at = @At("TAIL"))
     private void parley$endFrame(GuiGraphics g, int tick, int mx, int my, CallbackInfo ci) {
         if (parley$drawn) {
-            ChatTabBar.chatDrawnAt(Math.round(parley$left), Math.round(parley$right), g.guiHeight() - Math.round(parley$bottom),
+            ChatTabBar.chatDrawnAt(Math.round(parley$left), g.guiHeight() - Math.round(parley$bottom),
                     g.guiHeight() - Math.round(parley$top));
         } else {
             ChatTabBar.chatEmpty();

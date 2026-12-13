@@ -44,7 +44,6 @@ object ChatTabBar {
     /** Room left at the screen's bottom for the input line. */
     private const val INPUT = 16
 
-
     private fun shown(): Boolean =
         Parley.active() && Minecraft.getInstance().options.chatVisibility().get() != ChatVisiblity.HIDDEN
 
@@ -59,15 +58,13 @@ object ChatTabBar {
 
     /** The chat's left edge, and how far its bottom and top are from the screen's bottom. */
     private var chatLeft = 0
-    private var chatRight = 0
     private var chatBottomGap = 40
     private var chatTopGap = 40
 
     /** Where the chat last drew its lines, which other mods may have moved. */
     @JvmStatic
-    fun chatDrawnAt(left: Int, right: Int, bottomGap: Int, topGap: Int) {
+    fun chatDrawnAt(left: Int, bottomGap: Int, topGap: Int) {
         chatLeft = left
-        chatRight = right
         chatBottomGap = bottomGap
         chatTopGap = topGap
     }
@@ -81,15 +78,9 @@ object ChatTabBar {
     /** Where the chat's lines start, as last drawn. */
     fun chatTop(height: Int): Int = height - chatTopGap
 
-    /** Where what goes over the chat starts. */
-    fun tabsTop(height: Int): Int = chatTop(height)
-
     fun chatLeft(): Int = chatLeft
 
     // ---- while playing: a widget in the screen's bottom left corner
-
-    /** Nothing goes over the chat any more: the widget is under it. */
-    fun hudStrip(): Int = 0
 
     /**
      * Who wrote you what you haven't read, with the count on their face and a red ring that pulses, then your
@@ -195,7 +186,7 @@ object ChatTabBar {
 
     private var scroll = 0
 
-    private fun server(): String = Parley.profile().subServer()?.replaceFirstChar { it.uppercase() } ?: (net.minecraft.client.Minecraft.getInstance().currentServer?.ip ?: "Server")
+    private fun server(): String = Parley.profile().subServer()?.replaceFirstChar { it.uppercase() } ?: (Minecraft.getInstance().currentServer?.ip ?: "Server")
 
     private fun layout(): List<Entry> {
         val out = ArrayList<Entry>()
@@ -428,8 +419,6 @@ object ChatTabBar {
     }
 
     // ---- the right-click menu
-
-    fun closeMenu() = PopupMenu.close()
 
     private fun items(tab: DmTabs.Tab?): List<PopupMenu.Item> {
         val mc = Minecraft.getInstance()

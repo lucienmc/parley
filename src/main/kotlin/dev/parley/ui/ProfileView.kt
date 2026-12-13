@@ -267,7 +267,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         val action = p.action ?: return
         val over = mx in cx until cx + cw && my in cy until cy + 14
         g.fill(cx, cy, cx + cw, cy + 14, if (over) Theme.RAISED_HOVER else Theme.RAISED)
-        PixelIcon.ISLANDS.draw(g, cx + 3, cy + 2)
+        PixelIcon.SERVERS.draw(g, cx + 3, cy + 2)
         g.drawString(font, Theme.fit(font, action, cw - 28), cx + 15, cy + 3, Theme.INFO, false)
         g.drawString(font, "›", cx + cw - 8, cy + 3, if (over) Theme.TEXT else Theme.MUTED, false)
         hits.add(cx, cy, cw, 14) {

@@ -120,7 +120,7 @@ object ChatApp {
     @JvmStatic
     fun add(message: Component, tag: GuiMessageTag?) {
         // a chat-history mod's (Chat Patches) lines from before: ours are kept, with when they came
-        if (tag != null && tag.logTag() == "Restored") return
+        if (DmTabs.restored(tag)) return
         val now = System.currentTimeMillis()
         val m = Msg(message, tag, now, now - commandAt < REPLY_MS, session)
         all.addLast(m)
@@ -132,9 +132,6 @@ object ChatApp {
         while (all.size > KEPT) all.removeFirst()
         if (Parley.active()) ChatHistory.add(m)
     }
-
-    /** What is typed in the chat's input. */
-    fun draft(): String = input?.value ?: ""
 
     /** Whether [m] is a muted player's, not yours. */
     private fun mutedMsg(m: Msg): Boolean {
@@ -275,6 +272,7 @@ object ChatApp {
     // ---- focused: the pane
 
     private const val HEADER = 18
+
     /** The input's strip at the pane's bottom, and room for the length counter at its end. */
     private const val FIELD = 22
     private const val COUNTER = 36
@@ -286,8 +284,10 @@ object ChatApp {
     private const val GROUP_MS = 5 * 60_000L
     private val TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 
-    /** A message laid out: whether it opens a group under its sender's header, and its wrapped lines. */
-    /** A message laid out; [divider] for the first of a session, a line with when it began above it. */
+    /**
+     * A message laid out: whether it opens a group under its sender's [header], its wrapped [lines]; [divider] for
+     * the first of a session, a line with when it began above it.
+     */
     private class Block(
         val msg: Msg,
         val header: Boolean,
@@ -428,10 +428,6 @@ object ChatApp {
         return out
     }
 
-    /** The message, followed by "(x2)" if it came twice in a row. */
-    /** The DMs' color, in the compact chat. */
-    private const val DM_COLOR = Theme.DM
-
     /**
      * A DM as a compact line: "Bob ✉ hi" received, "✉ Bob: hi" sent, the name in its color (or nick), without the
      * server's "[Bob -> me] ".
@@ -441,15 +437,16 @@ object ChatApp {
         val name = line.username ?: return m.component
         val body = line.message?.let { drop(m.component, m.text.length - it.length) } ?: return m.component
         val who = NameColors.text(name, DmTabs.nick(name) ?: name, m.component)
-        val mark = Component.literal(" ✉ ").withStyle { it.withColor(DM_COLOR and 0xFFFFFF) }
+        val mark = Component.literal(" ✉ ").withStyle { it.withColor(Theme.DM and 0xFFFFFF) }
         return if (line.type == ChatLine.Type.SENT) {
-            Component.empty().append(Component.literal("✉ you → ").withStyle { it.withColor(DM_COLOR and 0xFFFFFF) }).append(who)
+            Component.empty().append(Component.literal("✉ you → ").withStyle { it.withColor(Theme.DM and 0xFFFFFF) }).append(who)
                 .append(Component.literal(": ").withStyle(ChatFormatting.GRAY)).append(body)
         } else {
             Component.empty().append(who).append(mark).append(body)
         }
     }
 
+    /** The message, followed by "(x2)" if it came twice in a row. */
     private fun times(message: Component, times: Int): Component =
         if (times < 2) message else Component.empty().append(message).append(Component.literal(" (x$times)").withStyle(ChatFormatting.GRAY))
 
@@ -526,10 +523,10 @@ object ChatApp {
 
     private var moved = false
 
-    /** Each frame the chat is open, first: its input inside the pane, as wide as it; back where it was without the app. */
     /** How much higher than vanilla's the completion list goes, to clear the field's frame. */
     const val SUGGESTIONS_LIFT = 5
 
+    /** Each frame the chat is open, first: its input inside the pane, as wide as it; back where it was without the app. */
     @JvmStatic
     fun layout(width: Int, height: Int, input: EditBox) {
         ChatFrame.update(width, height)
@@ -680,8 +677,7 @@ object ChatApp {
         }
     }
 
-    /** A prompt's button where it was drawn this frame, to click. */
-    /** The prompts' buttons, as drawn this frame. */
+    /** The prompts' buttons, as drawn this frame, to click. */
     private val promptButtons = Hits()
 
     /**
@@ -1116,7 +1112,7 @@ object ChatApp {
         val visibility = mc.options.chatVisibility().get()
         val height = g.guiHeight()
         if (visibility == ChatVisiblity.HIDDEN) {
-            ChatTabBar.chatDrawnAt(0, 0, CHAT_BOTTOM, CHAT_BOTTOM)
+            ChatTabBar.chatDrawnAt(0, CHAT_BOTTOM, CHAT_BOTTOM)
             return
         }
         val chat = mc.gui.chat
@@ -1160,6 +1156,7 @@ object ChatApp {
             g.fill(0, y0, w + COMPACT_PAD * 2 + 2, y1, Theme.alpha(Theme.PANEL, (panelAlpha * fade).toInt()))
             g.fill(0, y0, 2, y1, Theme.alpha(edge, (255 * fade * opacity).toInt()))
         }
+
         // a line's stripe: the DMs' color, its channel's (Local's, in place of its "[L] "), or the accent
         fun channel(m: Msg) = when {
             m.dm -> null
@@ -1169,7 +1166,7 @@ object ChatApp {
                 else -> null
             }
         }
-        fun edge(m: Msg) = if (m.dm) DM_COLOR else DmTabs.color(channel(m)) ?: Theme.ACCENT
+        fun edge(m: Msg) = if (m.dm) Theme.DM else DmTabs.color(channel(m)) ?: Theme.ACCENT
         var y = -COMPACT_PAD
         var lines = 0
         var topFade = 0.0
@@ -1187,7 +1184,7 @@ object ChatApp {
             val ch = channel(m)
             // a DM's lines tinted in the DMs' color, a channel's (not Global's) more faintly in its own
             val tint = when {
-                m.dm -> Theme.alpha(DM_COLOR, (0x24 * fade).toInt())
+                m.dm -> Theme.alpha(Theme.DM, (0x24 * fade).toInt())
                 ch != null -> Theme.alpha(edge, (0x18 * fade).toInt())
                 else -> null
             }
@@ -1224,6 +1221,6 @@ object ChatApp {
         }
         g.pose().popPose()
         val top = CHAT_BOTTOM + (-y * scale).toInt()
-        ChatTabBar.chatDrawnAt(0, ((w + COMPACT_PAD * 2 + 2) * scale).toInt(), CHAT_BOTTOM, top)
+        ChatTabBar.chatDrawnAt(0, CHAT_BOTTOM, top)
     }
 }

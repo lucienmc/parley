@@ -40,6 +40,10 @@ class ServerPreset(
         var reply: String? = null,
         var ignore: String? = null,
         var maxLength: Int = 256,
+        /** The server's answer to a channel switch Parley sends ("Enabled Global Chat."), kept out of the chat. */
+        var switchAnswer: String? = null,
+        /** Its refusal where the channel isn't, the switch's command in the group `command`: not sent there again. */
+        var switchRefused: String? = null,
     )
 
     class ServerLines(var fromStrangers: String? = null)

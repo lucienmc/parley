@@ -1,8 +1,8 @@
 package dev.parley.skyblock
 
 import dev.parley.chat.ChatLine
-
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -76,5 +76,13 @@ class SkyblockProfileTest {
         assertNull(Skyblock.profile.parse("[✎] Scaffus typed the word shulker box in 5.23 seconds!"))
         assertNull(Skyblock.profile.parse("    Tax Paid: $0"))
         assertNull(Skyblock.profile.parse("[Skyblock Shop] You sold 55 items for a total of $62.78."))
+    }
+
+    @Test
+    fun channelSwitchAnswers() {
+        assertTrue(Skyblock.profile.isSwitchAnswer("Enabled Global Chat."))
+        assertFalse(Skyblock.profile.isSwitchAnswer("Bob: Enabled Global Chat."))
+        assertEquals("global", Skyblock.profile.switchRefused("Hey! Sorry, but you can't use /global here."))
+        assertNull(Skyblock.profile.switchRefused("Enabled Global Chat."))
     }
 }

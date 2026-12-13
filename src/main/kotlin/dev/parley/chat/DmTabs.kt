@@ -1,11 +1,11 @@
 package dev.parley.chat
 
+import dev.pane.PopupMenu
 import dev.parley.Channel
 import dev.parley.Parley
 import dev.parley.ParleyConfig
 import dev.parley.ui.ChannelColors
 import dev.parley.ui.ChatPeek
-import dev.parley.ui.ChatTabBar
 import dev.parley.ui.DmFeed
 import net.minecraft.ChatFormatting
 import net.minecraft.client.GuiMessageTag
@@ -266,7 +266,7 @@ object DmTabs {
     }
 
     /** Chat Patches tags the lines it restores from its chat log with this log tag. */
-    private fun restored(tag: GuiMessageTag?): Boolean = tag != null && tag.logTag() == "Restored"
+    internal fun restored(tag: GuiMessageTag?): Boolean = tag != null && tag.logTag() == "Restored"
 
     private fun tab(name: String): Tab = tabs().firstOrNull { it.name.equals(name, ignoreCase = true) } ?: open(name)
 
@@ -376,10 +376,6 @@ object DmTabs {
     private var switchedAt = 0L
     private var switchSent = ""
     private const val SWITCH_ANSWER_MS = 5_000L
-    private val SWITCH_ANSWER = Regex("""^Enabled .+ Chat\.""")
-
-    /** A server node without the channel (the Nether has no /global): "Hey! Sorry, but you can't use /global here." */
-    private val SWITCH_REFUSED = Regex("""^Hey! Sorry, but you can't use /(\S+) here\.""")
 
     /** Switch commands the server we are on refused, not sent again until another server: each one is a new level. */
     private val refusedHere = HashSet<String>()
@@ -401,15 +397,19 @@ object DmTabs {
         switchSent = command.substringBefore(' ').lowercase()
     }
 
-    /** The server's answer to a channel switch the mod sent, hidden once; a refusal is remembered for this server. */
+    /**
+     * The server's answer to a channel switch the mod sent, hidden once; a refusal (a server without the channel:
+     * no /global in the Nether) is remembered for this server. What they look like is the server's preset's.
+     */
     @JvmStatic
     fun hidesSwitchAnswer(text: String): Boolean {
         if (System.currentTimeMillis() - switchedAt > SWITCH_ANSWER_MS) return false
-        val refused = SWITCH_REFUSED.find(text)
+        val profile = Parley.profile()
+        val refused = profile.switchRefused(text)
         if (refused != null) {
-            if (refused.groupValues[1].lowercase() != switchSent) return false
+            if (refused.lowercase() != switchSent) return false
             refusedHere += switchSent
-        } else if (!SWITCH_ANSWER.containsMatchIn(text)) {
+        } else if (!profile.isSwitchAnswer(text)) {
             return false
         }
         switchedAt = 0L
@@ -558,7 +558,7 @@ object DmTabs {
         isChatOpen = open
         // what came while it was closed is read now, on the channel it opens on
         if (open) selected?.unread = 0
-        if (!open) ChatTabBar.closeMenu()
+        if (!open) PopupMenu.close()
         if (was != filtering()) refresh()
     }
 

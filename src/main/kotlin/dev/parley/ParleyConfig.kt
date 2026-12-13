@@ -194,7 +194,7 @@ class ParleyConfig {
     @Transient
     private var path: Path? = null
 
-    /** Made with defaults: neither this file nor Skynet's was there to take settings from. */
+    /** Made with defaults: there was no file yet, so a server preset's channels and filters are put in. */
     @Transient
     var created = false
         private set

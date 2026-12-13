@@ -30,6 +30,12 @@ interface ServerProfile {
 
     /** The longest command the server takes. */
     val maxCommand: Int get() = 256
+
+    /** Whether a line, formatting stripped, is the server's answer to a channel switch. */
+    fun isSwitchAnswer(text: String): Boolean = false
+
+    /** The command a line, formatting stripped, says can't be used here, if it is a channel switch's refusal. */
+    fun switchRefused(text: String): String? = null
 }
 
 /** Vanilla's chat: "<Bob> hi", "Bob whispers to you: hi", "You whisper to Bob: hi". */

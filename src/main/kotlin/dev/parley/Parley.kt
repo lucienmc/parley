@@ -4,13 +4,13 @@ import dev.pane.PopupMenu
 import dev.parley.chat.ActionBarLines
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.ChatHistory
-import dev.parley.chat.Speakers
 import dev.parley.chat.ChatLine
 import dev.parley.chat.DmAlerts
-import dev.parley.chat.History
 import dev.parley.chat.DmTabs
+import dev.parley.chat.History
 import dev.parley.chat.Players
 import dev.parley.chat.Replacements
+import dev.parley.chat.Speakers
 import dev.parley.compat.ParleySettings
 import dev.parley.server.Presets
 import dev.parley.ui.ChatApp

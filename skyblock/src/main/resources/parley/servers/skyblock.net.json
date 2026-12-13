@@ -11,7 +11,9 @@
   "commands": {
     "dm": "msg {name} ",
     "reply": "r ",
-    "ignore": "ignore {name}"
+    "ignore": "ignore {name}",
+    "switchAnswer": "^Enabled .+ Chat\\.",
+    "switchRefused": "^Hey! Sorry, but you can't use /(?<command>\\S+) here\\."
   },
   "serverLines": {
     "fromStrangers": "^\\$"

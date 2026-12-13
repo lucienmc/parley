@@ -62,10 +62,7 @@ object Players {
     }
 
     /** Whether they are in the player list now, or were once (kept between sessions). */
-    fun everSeen(name: String): Boolean = isOnline(name) || known().containsKey(name.lowercase())
-
-    fun isOnline(name: String): Boolean =
-        Minecraft.getInstance().connection?.onlinePlayers?.any { it.profile.name.equals(name, ignoreCase = true) } == true
+    fun everSeen(name: String): Boolean = DmTabs.isOnline(name) || known().containsKey(name.lowercase())
 
     /** Who to list offline: favorites, players with a tab open, and whoever left lately; not who is online. */
     fun offline(): List<String> {
@@ -99,7 +96,7 @@ object Players {
     /** A completion's color: an offline player's name dimmed, kept apart from those online. */
     @JvmStatic
     fun suggestionColor(text: String, color: Int): Int {
-        if (!Parley.active() || isOnline(text) || text.lowercase() !in known() && Parley.config.favorites.none { it.equals(text, true) }) {
+        if (!Parley.active() || DmTabs.isOnline(text) || text.lowercase() !in known() && Parley.config.favorites.none { it.equals(text, true) }) {
             return color
         }
         return if (color == SELECTED) 0xFF8C8C2A.toInt() else 0xFF5A5A5A.toInt()

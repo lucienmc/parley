@@ -29,7 +29,7 @@ object ChatPeek {
     fun render(g: GuiGraphics, height: Int) {
         if (!DmTabs.filtering() || recent.isEmpty() || ChatApp.focused()) return
         // just over the tabs, drawn upward from there
-        val lines = ChatLines.begin(g, ChatTabBar.chatLeft(), ChatTabBar.tabsTop(height) - 1)
+        val lines = ChatLines.begin(g, ChatTabBar.chatLeft(), ChatTabBar.chatTop(height) - 1)
         // the newest last, as the chat orders them, keeping only the last LINES of them
         val wrapped = recent.filter(DmTabs::peeks).takeLast(LINES).flatMap { lines.wrap(it, INDENT) }
         for (line in wrapped.takeLast(LINES).asReversed()) lines.line(line, INDENT, ALPHA, ALPHA / 255.0)

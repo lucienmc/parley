@@ -1,5 +1,7 @@
 package dev.parley.ui
 
+import dev.pane.FlatButton
+import dev.pane.FlatField
 import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.ParleyConfig
@@ -13,8 +15,6 @@ import net.minecraft.client.GuiMessage
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
-import dev.pane.FlatButton
-import dev.pane.FlatField
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen

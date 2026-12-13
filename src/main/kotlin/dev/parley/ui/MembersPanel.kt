@@ -3,6 +3,7 @@ package dev.parley.ui
 import com.mojang.blaze3d.systems.RenderSystem
 import dev.pane.FlatField
 import dev.pane.PopupMenu
+import dev.pane.ScrollBar
 import dev.pane.Slots
 import dev.pane.Theme
 import dev.parley.Parley
@@ -62,13 +63,13 @@ object MembersPanel {
 
     private class Row(y: Int, val member: Member) : Entry(y, ROW)
 
-    private var scroll = 0
+    /** The list's scroll, and its bar on the right edge. */
+    private val bar = ScrollBar()
 
     /** The find box: made with the chat, its keys given by the chat app. */
     private var find: FlatField? = null
 
-    private fun shown(): Boolean =
-        Parley.config.membersList && Parley.active() && Minecraft.getInstance().connection != null
+    private fun shown(): Boolean = Parley.config.membersList && Parley.active()
 
     /** As wide as the room right of the chat allows: names, faces only, or nothing. */
     @JvmStatic
@@ -94,59 +95,14 @@ object MembersPanel {
         val box = FlatField(Minecraft.getInstance().font, 0, 0, WIDE, 12, "Find player")
         box.clearable = true
         box.setMaxLength(32)
-        box.setResponder { scroll = 0 }
+        box.setResponder { bar.scroll = 0 }
         find = box
     }
 
     fun closed() {
         find = null
-        scroll = 0
-        dragging = false
+        bar.reset()
     }
-
-    // ---- the scroll bar on the right edge: dragged, or clicked to jump
-
-    /** Where the bar was drawn: the column's top and bottom, and how tall the content is. */
-    private var barTop = 0
-    private var barBottom = 0
-    private var content = 0
-    private var dragging = false
-
-    /** The thumb's top and height, or null when it all fits. */
-    private fun thumb(): IntArray? {
-        val visible = barBottom - barTop
-        if (content <= visible || visible <= 0) return null
-        val h = maxOf(10, visible * visible / content)
-        val at = barTop + ((visible - h).toLong() * scroll / (content - visible)).toInt().coerceIn(0, visible - h)
-        return intArrayOf(at, h)
-    }
-
-    private fun scrollTo(my: Double) {
-        val (_, h) = thumb() ?: return
-        val visible = barBottom - barTop
-        scroll = ((my - barTop - h / 2.0) * (content - visible) / (visible - h)).toInt().coerceIn(0, content - visible)
-    }
-
-    private fun bar(g: GuiGraphics, x1: Int, mx: Int, my: Int) {
-        // still held: the drag goes on
-        if (dragging) {
-            val win = Minecraft.getInstance().window.window
-            if (GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS) scrollTo(my.toDouble()) else dragging = false
-        }
-        val (at, h) = thumb() ?: return
-        val over = dragging || mx in x1 - BAR_HIT until x1 && my in barTop until barBottom
-        g.fill(x1 - 3, at, x1 - 1, at + h, if (over) Theme.MUTED else Theme.alpha(Theme.FAINT, 0x90))
-    }
-
-    /** A press on the bar: the thumb follows the mouse while held. */
-    private fun barClick(x1: Int, mx: Double, my: Double): Boolean {
-        if (thumb() == null || mx < x1 - BAR_HIT || mx >= x1 || my < barTop || my >= barBottom) return false
-        dragging = true
-        scrollTo(my)
-        return true
-    }
-
-    private const val BAR_HIT = 5
 
     private fun members(): List<Member> {
         val mc = Minecraft.getInstance()
@@ -196,7 +152,7 @@ object MembersPanel {
 
     private fun layout(wide: Boolean): List<Entry> {
         val out = ArrayList<Entry>()
-        var y = top(wide) + 2 - scroll
+        var y = top(wide) + 2 - bar.scroll
         var group: String? = null
         var section: Section? = null
         val members = members()
@@ -231,10 +187,10 @@ object MembersPanel {
 
     private fun placed(wide: Boolean, height: Int): List<Entry> {
         val all = layout(wide)
-        val end = (all.lastOrNull()?.let { it.y + it.h } ?: 0) + scroll + 4
+        val end = (all.lastOrNull()?.let { it.y + it.h } ?: 0) + bar.scroll + 4
         val max = maxOf(0, end - bottom(height))
-        if (scroll > max) {
-            scroll = max
+        if (bar.scroll > max) {
+            bar.scroll = max
             return layout(wide)
         }
         return all
@@ -303,10 +259,8 @@ object MembersPanel {
         }
         if (entries.isEmpty() && box?.value?.isNotEmpty() == true) g.drawString(font, "Nobody", x + 6, top(wide) + 4, Theme.FAINT, false)
         g.disableScissor()
-        barTop = top(wide)
-        barBottom = bottom
-        content = (entries.lastOrNull()?.let { it.y + it.h } ?: 0) + scroll + 4 - barTop
-        bar(g, width, mx, my)
+        bar.place(top(wide), bottom, (entries.lastOrNull()?.let { it.y + it.h } ?: 0) + bar.scroll + 4 - top(wide))
+        bar.render(g, width, mx, my)
         g.pose().popPose()
         // their small card, once the mouse stays on them
         val name = hovered?.member?.name
@@ -328,14 +282,11 @@ object MembersPanel {
         if (w == PROFILE) {
             val view = UserCards.side(tab.name)
             val h = view.height(font)
-            barTop = 0
-            barBottom = bottom
-            content = h
-            scroll = scroll.coerceIn(0, maxOf(0, h - bottom))
+            bar.place(0, bottom, h)
             ChatFrame.scissor(g, x, 0, width, bottom)
-            view.render(g, font, x, -scroll, mx, my, ChatFrame.x, ChatFrame.y)
+            view.render(g, font, x, -bar.scroll, mx, my, ChatFrame.x, ChatFrame.y)
             g.disableScissor()
-            bar(g, width, mx, my)
+            bar.render(g, width, mx, my)
         } else {
             Slots.face(g, tab.name, x + 3, 14, FACE)
         }
@@ -416,7 +367,7 @@ object MembersPanel {
             Parley.config.save()
             return true
         }
-        if (barClick(width, mx, my)) return true
+        if (bar.press(width, mx, my)) return true
         dmTab()?.let { tab ->
             if (w == PROFILE) UserCards.side(tab.name).click(mx + ChatFrame.x, my + ChatFrame.y, button)
             return true
@@ -450,7 +401,7 @@ object MembersPanel {
     fun scroll(width: Int, height: Int, mx: Double, my: Double, delta: Double): Boolean {
         val w = width(width)
         if (w == 0 || mx < width - w || my >= bottom(height)) return false
-        scroll = maxOf(0, scroll - (delta * ROW * 2).toInt())
+        bar.by(-(delta * ROW * 2).toInt())
         return true
     }
 }

@@ -15,6 +15,8 @@ class PresetProfile(val preset: ServerPreset, val name: String = preset.name, va
     private val dm = compile(preset.chat.dm)
     private val line = compile(preset.chat.line)
     private val fromStrangers = compile(preset.serverLines.fromStrangers)
+    private val switchAnswer = compile(preset.commands.switchAnswer)
+    private val switchRefused = compile(preset.commands.switchRefused)
 
     /** Which of its network's servers we are on, if it says how to tell. */
     val lists: PlayerLists? = preset.servers?.takeIf { it.url.isNotBlank() && it.names.isNotEmpty() }
@@ -54,6 +56,10 @@ class PresetProfile(val preset: ServerPreset, val name: String = preset.name, va
     override fun glossary(): List<String> = preset.glossary
 
     override val maxCommand: Int get() = preset.commands.maxLength
+
+    override fun isSwitchAnswer(text: String): Boolean = switchAnswer?.containsMatchIn(text) == true
+
+    override fun switchRefused(text: String): String? = switchRefused?.find(text)?.let { group(it, "command") }
 
     private fun compile(pattern: String?): Regex? = pattern?.takeIf { it.isNotBlank() }?.let {
         runCatching { Regex(it, RegexOption.DOT_MATCHES_ALL) }

@@ -74,7 +74,7 @@ object DmFeed {
         val width = ceil(chat.width / scale).toInt() + 8
         val opacity = mc.options.chatOpacity().get() * 0.9 + 0.1
         g.pose().pushPose()
-        g.pose().translate(ChatTabBar.chatLeft().toFloat(), (ChatTabBar.chatTop(g.guiHeight()) - 2 - ChatTabBar.hudStrip()).toFloat(), 0f)
+        g.pose().translate(ChatTabBar.chatLeft().toFloat(), (ChatTabBar.chatTop(g.guiHeight()) - 2).toFloat(), 0f)
         g.pose().scale(scale, scale, 1f)
         RenderSystem.enableBlend()
         // newest lowest, right over the chat's own lines
