@@ -13,6 +13,7 @@ import dev.parley.ParleyConfig.ChatTab
 import dev.parley.ParleyConfig.DmAlerts
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.Replacements
+import dev.parley.chat.Storage
 import dev.parley.server.PresetProfile
 import dev.parley.server.Presets
 import dev.parley.ui.ChannelColors
@@ -84,6 +85,25 @@ object ParleySettings {
                 choice("Spam", ParleyConfig::ads, ::spam) {
                     description = "Player chat said twice by one player, or three times by anyone, within the hour. " +
                         "Numbers and signs don't count, so a changed price is still the same message"
+                }
+            }
+            section("History") {
+                custom("", 34, { g, x, y, _ ->
+                    val font = Minecraft.getInstance().font
+                    val u = Storage.usage()
+                    fun row(label: String, value: String, ry: Int) {
+                        g.drawString(font, label, x, ry, Theme.MUTED, false)
+                        g.drawString(font, value, x + 150, ry, Theme.TEXT, false)
+                    }
+                    row("Chat lines (latest 1,000)", Storage.size(u.chat), y + 1)
+                    row("DMs (all, SQLite)", Storage.size(u.dms), y + 12)
+                    row("Everything, all accounts", Storage.size(u.total), y + 23)
+                }) {
+                    keywords = listOf("size", "storage", "logs", "history", "database", "disk")
+                }
+                action("Where it's kept", "Open folder", { Util.getPlatform().openFile(Parley.dataRoot.toFile()) }) {
+                    description = "The game folder's parley/: a folder per account, chat.json and dms.db in each"
+                    keywords = listOf("logs", "history", "database")
                 }
             }
         }

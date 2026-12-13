@@ -50,8 +50,11 @@ import java.util.Optional
  * chat's lines do.
  */
 object ChatApp {
-    /** A message as it came: [dm] for one sent or received, [at] when. */
-    class Msg(val component: Component, val tag: GuiMessageTag?, val at: Long, val reply: Boolean = false) {
+    /**
+     * A message as it came: [dm] for one sent or received, [at] when, [session] when the connection it came in
+     * began (0 if not known: DMs from their store, history from before sessions were kept).
+     */
+    class Msg(val component: Component, val tag: GuiMessageTag?, val at: Long, val reply: Boolean = false, val session: Long = 0) {
         val text: String = ChatFormatting.stripFormatting(component.string) ?: ""
         val line: ChatLine? = ChatLine.parse(text)
         val dm get() = line != null && (line.dm || line.type == ChatLine.Type.SENT)
@@ -69,6 +72,20 @@ object ChatApp {
     }
 
     private const val KEPT = 2_000
+
+    /** When this connection began: its lines' [Msg.session]. */
+    @JvmStatic
+    var session = 0L
+
+    /** Lines with no session apart by more than this are of two. */
+    private const val SESSION_GAP_MS = 30 * 60_000L
+
+    /** Whether [m] begins a session other than [prev]'s. */
+    private fun newSession(prev: Msg?, m: Msg): Boolean = when {
+        prev == null -> false
+        prev.session != 0L || m.session != 0L -> prev.session != m.session
+        else -> m.at - prev.at > SESSION_GAP_MS
+    }
 
     /** How long after a command the server's lines are its answer. */
     private const val REPLY_MS = 3_000L
@@ -102,7 +119,7 @@ object ChatApp {
         if (tag != null && tag.logTag() == "Restored") return
         if (Parley.active()) ChatHistory.load()?.let { earlier -> earlier.asReversed().forEach { all.addFirst(it) } }
         val now = System.currentTimeMillis()
-        val m = Msg(message, tag, now, now - commandAt < REPLY_MS)
+        val m = Msg(message, tag, now, now - commandAt < REPLY_MS, session)
         all.addLast(m)
         autoTranslate(m)
         while (all.size > KEPT) all.removeFirst()
@@ -224,8 +241,31 @@ object ChatApp {
     private val TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 
     /** A message laid out: whether it opens a group under its sender's header, and its wrapped lines. */
-    private class Block(val msg: Msg, val header: Boolean, val lines: List<FormattedCharSequence>) {
-        val height = (if (header) GROUP_GAP + 12 else 0) + lines.size * LINE + 1
+    /** A message laid out; [divider] for the first of a session, a line with when it began above it. */
+    private class Block(val msg: Msg, val header: Boolean, val lines: List<FormattedCharSequence>, val divider: Boolean = false) {
+        val top = if (divider) DIVIDER_H else 0
+        val height = top + (if (header) GROUP_GAP + 12 else 0) + lines.size * LINE + 1
+    }
+
+    private const val DIVIDER_H = 16
+
+    private val DAY = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm").withZone(ZoneId.systemDefault())
+
+    /** A session's start: a line across, the day and time in its middle. */
+    private fun divider(g: GuiGraphics, font: Font, m: Msg, x0: Int, right: Int, y: Int) {
+        val start = if (m.session != 0L) m.session else m.at
+        val day = java.time.LocalDate.ofInstant(Instant.ofEpochMilli(start), ZoneId.systemDefault())
+        val text = when (day) {
+            java.time.LocalDate.now() -> "Today, " + TIME.format(Instant.ofEpochMilli(start))
+            java.time.LocalDate.now().minusDays(1) -> "Yesterday, " + TIME.format(Instant.ofEpochMilli(start))
+            else -> DAY.format(Instant.ofEpochMilli(start))
+        }
+        val w = (font.width(text) * 0.75f).toInt()
+        val mid = (x0 + right) / 2
+        val ly = y + DIVIDER_H / 2
+        g.fill(x0 + 8, ly, mid - w / 2 - 6, ly + 1, Theme.TRACK)
+        g.fill(mid + w / 2 + 6, ly, right - 8, ly + 1, Theme.TRACK)
+        Theme.big(g, font, text, mid - w / 2f, ly - 2.5f, Theme.FAINT, 0.75f, false)
     }
 
     /** A line as last drawn, to find what the mouse is on. */
@@ -273,12 +313,13 @@ object ChatApp {
         var prev: Msg? = null
         for ((m, times) in repeats(msgs)) {
             val sender = m.sender
+            val divider = !searching && newSession(prev, m)
             val grouped = sender != null && prev != null && prev.sender.equals(sender, ignoreCase = true) &&
-                m.at - prev.at < GROUP_MS && !searching
+                m.at - prev.at < GROUP_MS && !searching && !divider
             val body = times(if (sender != null) body(m) else m.component, times)
             val lines = font.split(body, width - INDENT - 6).toMutableList()
             if (shownTranslated(m)) lines += font.split(translation(m), width - INDENT - 6)
-            out += Block(m, sender != null && !grouped, lines)
+            out += Block(m, sender != null && !grouped, lines, divider)
             prev = m
         }
         cache = out
@@ -472,8 +513,11 @@ object ChatApp {
             y -= b.height
             if (y > bottom) continue
             if (y + b.height < top) break
-            var ly = y
             val m = b.msg
+            if (b.divider) divider(g, font, m, x0, right, y)
+            // the message under its divider
+            val y = y + b.top
+            var ly = y
             if (b.header) {
                 ly += GROUP_GAP
                 val sender = m.sender!!
@@ -503,10 +547,10 @@ object ChatApp {
                 // the server's lines: a mark where a face would be
                 g.fill(x0 + 13, ly + 3, x0 + 15, ly + 5, Theme.FAINT)
             }
-            areas += Area(m, y + (if (b.header) GROUP_GAP else 0), y + b.height)
-            val hoveredBlock = lmx in x0 until right && lmy >= y && lmy < y + b.height
-            if (m in selected) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height, Theme.alpha(Theme.ACCENT, 0x40))
-            if (hoveredBlock && !PopupMenu.isOpen()) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height, Theme.HOVER)
+            areas += Area(m, y + (if (b.header) GROUP_GAP else 0), y + b.height - b.top)
+            val hoveredBlock = lmx in x0 until right && lmy >= y && lmy < y + b.height - b.top
+            if (m in selected) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height - b.top, Theme.alpha(Theme.ACCENT, 0x40))
+            if (hoveredBlock && !PopupMenu.isOpen()) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height - b.top, Theme.HOVER)
             if (hoveredBlock && !b.header && m.sender != null) {
                 Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), x0 + 4f, ly + 2f, Theme.FAINT, 0.6f, false)
             }

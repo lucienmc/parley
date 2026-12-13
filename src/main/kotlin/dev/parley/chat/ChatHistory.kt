@@ -18,7 +18,7 @@ object ChatHistory {
     private const val FILE = "chat.json"
     private const val SAVE_MS = 15_000L
 
-    private class Saved(val json: String = "", val at: Long = 0, val reply: Boolean = false)
+    private class Saved(val json: String = "", val at: Long = 0, val reply: Boolean = false, val session: Long = 0)
 
     private val GSON = Gson()
     private val writer = Executors.newSingleThreadExecutor { Thread(it, "parley-chat-history").apply { isDaemon = true } }
@@ -49,7 +49,7 @@ object ChatHistory {
             val saved: List<Saved> = GSON.fromJson(Files.readString(file), object : TypeToken<List<Saved>>() {}.type) ?: return emptyList()
             saved.mapNotNull { s ->
                 val c = runCatching { Component.Serializer.fromJson(s.json) }.getOrNull() ?: return@mapNotNull null
-                ChatApp.Msg(c, null, s.at, s.reply)
+                ChatApp.Msg(c, null, s.at, s.reply, s.session)
             }
         } catch (e: Exception) {
             Parley.LOG.warn("Could not read the chat history: {}", e.toString())
@@ -66,7 +66,7 @@ object ChatHistory {
         if (!dirty || loadedFor == null || loadedFor != Parley.account) return
         dirty = false
         savedAt = System.currentTimeMillis()
-        val lines = ChatApp.kept().takeLast(KEPT).map { Saved(Component.Serializer.toJson(it.component), it.at, it.reply) }
+        val lines = ChatApp.kept().takeLast(KEPT).map { Saved(Component.Serializer.toJson(it.component), it.at, it.reply, it.session) }
         val file = Parley.accountDir().resolve(FILE)
         val json = GSON.toJson(lines)
         writer.execute {

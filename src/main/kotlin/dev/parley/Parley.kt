@@ -142,7 +142,10 @@ object Parley : ClientModInitializer {
         ChatApp.register()
         ChatHistory.register()
         DmAlerts.register()
-        ClientPlayConnectionEvents.JOIN.register { _, _, _ -> DmTabs.connected() }
+        ClientPlayConnectionEvents.JOIN.register { _, _, _ ->
+            ChatApp.session = System.currentTimeMillis()
+            DmTabs.connected()
+        }
         HudRenderCallback.EVENT.register(DmFeed::render)
         HudRenderCallback.EVENT.register(ChatApp::renderHud)
         HudRenderCallback.EVENT.register(ChatTabBar::renderHud)
