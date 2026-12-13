@@ -25,10 +25,14 @@ import org.lwjgl.glfw.GLFW
  * players with a tab open, and whoever left lately. Names in the player list's colors, faces, ping. A box at
  * the top finds a player. Hover one for their card in small, click for the whole card, right-click for more. Each
  * group folds by its heading, and is tinted in its rank's color; the list folds to faces by its corner button, or
- * where the screen is too narrow for names.
+ * where the screen is too narrow for names. A bar on its right edge scrolls it. In a DM tab, the other player's
+ * profile takes its place ([ProfileView]), as Discord's.
  */
 object MembersPanel {
     private const val WIDE = 110
+
+    /** A DM tab's profile, where there is room. */
+    private val PROFILE = ProfileView.Mode.SIDE.width
     private const val NARROW = 14
     private const val ROW = 12
     private const val SECTION = 13
@@ -75,11 +79,15 @@ object MembersPanel {
         val chatRight = if (ChatApp.focused()) ChatTabBar.sideWidth() + 240 else ChatTabBar.chatShift() + 8 + Mth.ceil(chat.width * chat.scale)
         val room = screen - chatRight - 4
         return when {
+            dmTab() != null && room >= PROFILE && !Parley.config.membersNarrow -> PROFILE
             room >= WIDE && !Parley.config.membersNarrow -> WIDE
             room >= NARROW -> NARROW
             else -> 0
         }
     }
+
+    /** The DM tab open, whose player's profile is shown in the list's place; null in a channel. */
+    private fun dmTab(): DmTabs.Tab? = DmTabs.selected()?.takeIf { !it.isCustom && it.channel == null }
 
     /** The chat opened: an empty find box. */
     fun opened() {
@@ -93,7 +101,52 @@ object MembersPanel {
     fun closed() {
         find = null
         scroll = 0
+        dragging = false
     }
+
+    // ---- the scroll bar on the right edge: dragged, or clicked to jump
+
+    /** Where the bar was drawn: the column's top and bottom, and how tall the content is. */
+    private var barTop = 0
+    private var barBottom = 0
+    private var content = 0
+    private var dragging = false
+
+    /** The thumb's top and height, or null when it all fits. */
+    private fun thumb(): IntArray? {
+        val visible = barBottom - barTop
+        if (content <= visible || visible <= 0) return null
+        val h = maxOf(10, visible * visible / content)
+        val at = barTop + ((visible - h).toLong() * scroll / (content - visible)).toInt().coerceIn(0, visible - h)
+        return intArrayOf(at, h)
+    }
+
+    private fun scrollTo(my: Double) {
+        val (_, h) = thumb() ?: return
+        val visible = barBottom - barTop
+        scroll = ((my - barTop - h / 2.0) * (content - visible) / (visible - h)).toInt().coerceIn(0, content - visible)
+    }
+
+    private fun bar(g: GuiGraphics, x1: Int, mx: Int, my: Int) {
+        // still held: the drag goes on
+        if (dragging) {
+            val win = Minecraft.getInstance().window.window
+            if (GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS) scrollTo(my.toDouble()) else dragging = false
+        }
+        val (at, h) = thumb() ?: return
+        val over = dragging || mx in x1 - BAR_HIT until x1 && my in barTop until barBottom
+        g.fill(x1 - 3, at, x1 - 1, at + h, if (over) Theme.MUTED else Theme.alpha(Theme.FAINT, 0x90))
+    }
+
+    /** A press on the bar: the thumb follows the mouse while held. */
+    private fun barClick(x1: Int, mx: Double, my: Double): Boolean {
+        if (thumb() == null || mx < x1 - BAR_HIT || mx >= x1 || my < barTop || my >= barBottom) return false
+        dragging = true
+        scrollTo(my)
+        return true
+    }
+
+    private const val BAR_HIT = 5
 
     private fun members(): List<Member> {
         val mc = Minecraft.getInstance()
@@ -215,20 +268,18 @@ object MembersPanel {
         val wide = w == WIDE
         val x = width - w
         val bottom = bottom(height)
+        val dm = dmTab()
+        if (dm != null) {
+            profile(g, font, dm, x, w, width, bottom, mx, my)
+            return
+        }
         val entries = placed(wide, height)
-        val hovered = if (PopupMenu.isOpen()) null else at(entries, x, wide, height, mx.toDouble(), my.toDouble())
+        val hovered = if (PopupMenu.isOpen() || UserCards.covers(mx + ChatFrame.x, my + ChatFrame.y)) null else at(entries, x, wide, height, mx.toDouble(), my.toDouble())
         g.pose().pushPose()
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
         g.fill(x, 0, width, bottom, ChatFrame.background())
         g.fill(x, 0, width, bottom, ChatTabBar.SIDE_SHADE)
-        // the fold button: » to faces, « back
-        run {
-            val (fx0, fy0, fx1, fy1) = foldButton(x, w, wide)
-            val over = mx in fx0 until fx1 && my in fy0 until fy1
-            if (over) g.fill(fx0, fy0, fx1, fy1, Theme.HOVER)
-            val mark = if (wide) "»" else "«"
-            g.drawString(font, mark, (fx0 + fx1 - font.width(mark)) / 2 + 1, (fy0 + fy1 - 8) / 2, if (over) Theme.TEXT else Theme.FAINT, false)
-        }
+        foldButton(g, font, x, w, wide, mx, my)
         val box = find
         if (wide && box != null) {
             val (bx0, by0, bx1, by1) = findBox(x, w)
@@ -252,6 +303,10 @@ object MembersPanel {
         }
         if (entries.isEmpty() && box?.value?.isNotEmpty() == true) g.drawString(font, "Nobody", x + 6, top(wide) + 4, Theme.FAINT, false)
         g.disableScissor()
+        barTop = top(wide)
+        barBottom = bottom
+        content = (entries.lastOrNull()?.let { it.y + it.h } ?: 0) + scroll + 4 - barTop
+        bar(g, width, mx, my)
         g.pose().popPose()
         // their small card, once the mouse stays on them
         val name = hovered?.member?.name
@@ -260,6 +315,39 @@ object MembersPanel {
             hoverSince = System.currentTimeMillis()
         }
         if (name != null && System.currentTimeMillis() - hoverSince >= CARD_MS) UserCards.compact(g, font, name, x, my)
+    }
+
+    /** A DM tab: the player's profile from the top, scrolled as the list is; folded, their face. */
+    private fun profile(g: GuiGraphics, font: Font, tab: DmTabs.Tab, x: Int, w: Int, width: Int, bottom: Int, mx: Int, my: Int) {
+        g.pose().pushPose()
+        if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
+        g.fill(x, 0, width, bottom, ChatFrame.background())
+        g.fill(x, 0, width, bottom, ChatTabBar.SIDE_SHADE)
+        if (w == PROFILE) {
+            val view = UserCards.side(tab.name)
+            val h = view.height(font)
+            barTop = 0
+            barBottom = bottom
+            content = h
+            scroll = scroll.coerceIn(0, maxOf(0, h - bottom))
+            ChatFrame.scissor(g, x, 0, width, bottom)
+            view.render(g, font, x, -scroll, mx, my, ChatFrame.x, ChatFrame.y)
+            g.disableScissor()
+            bar(g, width, mx, my)
+        } else {
+            Slots.face(g, tab.name, x + 3, 14, FACE)
+        }
+        foldButton(g, font, x, w, w == PROFILE, mx, my)
+        g.pose().popPose()
+    }
+
+    /** The corner button: » folds the column, « opens it again. */
+    private fun foldButton(g: GuiGraphics, font: Font, x: Int, w: Int, wide: Boolean, mx: Int, my: Int) {
+        val (fx0, fy0, fx1, fy1) = foldButton(x, w, wide)
+        val over = mx in fx0 until fx1 && my in fy0 until fy1
+        if (over) g.fill(fx0, fy0, fx1, fy1, Theme.HOVER)
+        val mark = if (wide) "»" else "«"
+        g.drawString(font, mark, (fx0 + fx1 - font.width(mark)) / 2 + 1, (fy0 + fy1 - 8) / 2, if (over) Theme.TEXT else Theme.FAINT, false)
     }
 
     private fun row(g: GuiGraphics, font: Font, row: Row, x: Int, w: Int, hovered: Boolean) {
@@ -319,11 +407,16 @@ object MembersPanel {
     fun click(width: Int, height: Int, mx: Double, my: Double, button: Int): Boolean {
         val w = width(width)
         if (w == 0 || mx < width - w || my >= bottom(height)) return false
-        val wide = w == WIDE
+        val wide = w >= WIDE
         val (fx0, fy0, fx1, fy1) = foldButton(width - w, w, wide)
         if (mx >= fx0 && mx < fx1 && my >= fy0 && my < fy1) {
             Parley.config.membersNarrow = wide
             Parley.config.save()
+            return true
+        }
+        if (barClick(width, mx, my)) return true
+        dmTab()?.let { tab ->
+            if (w == PROFILE) UserCards.side(tab.name).click(mx + ChatFrame.x, my + ChatFrame.y, button)
             return true
         }
         val box = find

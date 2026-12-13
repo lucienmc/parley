@@ -124,7 +124,10 @@ object ChatApp {
         val now = System.currentTimeMillis()
         val m = Msg(message, tag, now, now - commandAt < REPLY_MS, session)
         all.addLast(m)
-        m.sender?.let { Profiles.saw(it, nameStyle(m, it).hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT), m.line?.rank) }
+        m.sender?.let {
+            val style = nameStyle(m, it)
+            Profiles.saw(it, style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT), style.clickEvent, m.line?.rank)
+        }
         autoTranslate(m)
         while (all.size > KEPT) all.removeFirst()
         if (Parley.active()) ChatHistory.add(m)
@@ -213,6 +216,21 @@ object ChatApp {
         input?.isFocused = focusedBox == null
     }
 
+    /** The keys to a box not the chat's own (a card's), or with false back to the input. */
+    @JvmStatic
+    fun keysElsewhere(on: Boolean) {
+        if (on) focusBox(null)
+        input?.isFocused = !on
+    }
+
+    /** [text] typed into the input where its cursor is, the keys back there. */
+    fun insert(text: String) {
+        val box = input ?: return
+        focusBox(null)
+        box.insertText(text)
+        box.isFocused = true
+    }
+
     /** The keys to the message search, or back to the input. */
     @JvmStatic
     fun focusSearch(on: Boolean) = focusBox(if (on) search else null)
@@ -242,6 +260,7 @@ object ChatApp {
     @JvmStatic
     fun closed() {
         PopupMenu.close()
+        UserCards.closed()
         focusedBox = null
         search = null
         MembersPanel.closed()
@@ -324,6 +343,9 @@ object ChatApp {
 
     /** Faces and names drawn, which open the player's card: in the laid-out coordinates. */
     private val nameHits = Hits()
+
+    /** Where each sender's face and name were drawn this frame, laid out as [nameHits]: their small card on hover. */
+    private val senders = ArrayList<Pair<IntArray, String>>()
 
     private val drawn = ArrayList<Drawn>()
 
@@ -533,6 +555,7 @@ object ChatApp {
         drawn.clear()
         areas.clear()
         nameHits.clear()
+        senders.clear()
         if (!focused()) return
         val tab = DmTabs.selected()
         if (tab !== lastTab) {
@@ -594,6 +617,7 @@ object ChatApp {
                 drawn += Drawn(m, nameSeq, nx, ly + 1, 0, label)
                 nameHits.add(x0 + 6, ly + 1, FACE, FACE) { UserCards.open(sender) }
                 nameHits.add(nx, ly, font.width(label), 10) { UserCards.open(sender) }
+                senders += intArrayOf(x0 + 6, ly, nx + font.width(label), ly + 10) to sender
                 nx += font.width(label) + 4
                 Vibes.get(sender)?.let { v ->
                     g.drawString(font, v.mark, nx, ly + 1, v.color, false)
@@ -643,7 +667,15 @@ object ChatApp {
             g.drawString(font, text, bx + 4, bottom - 12, Theme.TEXT, false)
         }
         g.pose().popPose()
-        if (!PopupMenu.isOpen()) styleAt(font, mx.toDouble(), my.toDouble())?.let { g.renderComponentHoverEffect(font, it, mx, my) }
+        if (!PopupMenu.isOpen()) {
+            // on a name or face, their small card in place of the server's text
+            val sender = senders.lastOrNull { (r, _) -> sx(mx.toDouble()) >= r[0] && sx(mx.toDouble()) < r[2] && sy(my.toDouble()) >= r[1] && sy(my.toDouble()) < r[3] }?.second
+            if (sender != null) {
+                if (!UserCards.covers(mx + ChatFrame.x, my + ChatFrame.y)) UserCards.compact(g, font, sender, mx, my)
+            } else {
+                styleAt(font, mx.toDouble(), my.toDouble())?.let { g.renderComponentHoverEffect(font, it, mx, my) }
+            }
+        }
     }
 
     /** A prompt's button where it was drawn this frame, to click. */

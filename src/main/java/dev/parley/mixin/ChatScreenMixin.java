@@ -11,6 +11,7 @@ import dev.parley.ui.ChatPeek;
 import dev.parley.ui.ChatTabBar;
 import dev.parley.ui.FilterScreen;
 import dev.parley.ui.MembersPanel;
+import dev.parley.ui.UserCards;
 import dev.pane.PopupMenu;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.client.gui.GuiGraphics;
@@ -77,6 +78,7 @@ public abstract class ChatScreenMixin extends Screen {
         ChatTabBar.render(g, font, fh, mx - fx, my - fy);
         MembersPanel.render(g, font, fw, fh, mx - fx, my - fy);
         g.pose().popPose();
+        UserCards.render(g, font, width, height, mx, my);
         PopupMenu.render(g, font, mx, my);
     }
 
@@ -93,7 +95,7 @@ public abstract class ChatScreenMixin extends Screen {
     private void parley$clickTab(double mx, double my, int button, CallbackInfoReturnable<Boolean> cir) {
         // an open menu first: it may lie over any panel
         double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
-        if (PopupMenu.click(mx, my) || ChatApp.click((ChatScreen) (Object) this, input, lx, ly, button) || ChatTabBar.click(font, ChatFrame.h, lx, ly, button)
+        if (PopupMenu.click(mx, my) || UserCards.click(mx, my, button) || ChatApp.click((ChatScreen) (Object) this, input, lx, ly, button) || ChatTabBar.click(font, ChatFrame.h, lx, ly, button)
                 || MembersPanel.click(ChatFrame.w, ChatFrame.h, lx, ly, button)) {
             cir.setReturnValue(true);
             return;
@@ -112,7 +114,7 @@ public abstract class ChatScreenMixin extends Screen {
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void parley$scrollPanels(double mx, double my, double delta, CallbackInfoReturnable<Boolean> cir) {
         double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
-        if (ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)
+        if (UserCards.scroll(mx, my) || ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)
                 || ChatApp.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)) cir.setReturnValue(true);
     }
 
@@ -121,6 +123,11 @@ public abstract class ChatScreenMixin extends Screen {
     private void parley$cycleTabs(int key, int scan, int mods, CallbackInfoReturnable<Boolean> cir) {
         // a character comes right after its own key press, never after another; KeyboardHandlerMixin drops it
         ChatKeys.swallowChar = false;
+        // a card's box has the keys; Esc closes the card before the chat
+        if (UserCards.key(key, scan, mods)) {
+            cir.setReturnValue(true);
+            return;
+        }
         if (ChatApp.focused()) {
             // Ctrl+F: the keys to the search box, or back to the input
             if (key == GLFW.GLFW_KEY_F && ChatKeys.ctrlOnly(mods)) {

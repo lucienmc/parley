@@ -1,8 +1,6 @@
 package dev.parley.ui
 
-import dev.pane.FlatField
-import dev.pane.Hits
-import dev.pane.PopupMenu
+import dev.pane.PixelIcon
 import dev.pane.Slots
 import dev.pane.Theme
 import dev.parley.chat.DmTabs
@@ -15,17 +13,19 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.ChatScreen
-import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.PlayerInfo
+import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
-import net.minecraft.util.FormattedCharSequence
+import net.minecraft.network.chat.Style
 import net.minecraft.world.scores.PlayerTeam
 import org.lwjgl.glfw.GLFW
+import java.util.Optional
 
 /**
  * A player at a glance, as Discord's profile: what the server says of them (the text on their name, their rank,
- * their ping) and what you keep (your nick for them, a note, favorite, trusted or wary, muted). [UserCard] is the
- * whole card, a screen of its own; [compact] the small one shown on hovering a member.
+ * their ping) and what you keep (your nick for them, a note, favorite, trusted or wary, muted). Three sizes: the
+ * whole card, docked by the open chat ([open]); the same in a DM tab's side ([ProfileView] in [MembersPanel]); and
+ * the small one on hovering a name ([compact]).
  */
 object UserCards {
     /** What there is to show of [name]. */
@@ -38,210 +38,261 @@ object UserCards {
         val rank: String? = (Profiles.get(name)?.rank?.let { ChatFormatting.stripFormatting(it) } ?: info?.let { MembersPanel.rankOf(ChatFormatting.stripFormatting(listed(it).string) ?: "", name) })
             ?.replace("[", "")?.replace("]", "")?.trim()?.ifEmpty { null }
         val ping = info?.latency?.takeIf { it > 0 }
-        val hover: Component? = Profiles.get(name)?.hover
+        val server = Server(Profiles.get(name)?.hover, rank)
+        val click: ClickEvent? = Profiles.get(name)?.click
         val note = Notes.get(name)
         val vibe = Vibes.get(name)
         val favorite = DmTabs.isFavorite(name)
         val muted = DmTabs.isMuted(name)
+        val me = name.equals(mc.user.name, ignoreCase = true)
     }
+
+    /** A "Label: value" line of the server's, the value in the server's color for it. */
+    class Stat(val label: String, val value: String, val color: Int)
+
+    /**
+     * The server's text on a name, read line by line: "Label: value" lines are [stats] (but the rank, shown
+     * already), a "Click to visit island" line names what a click does ([action]), the rest are [lines].
+     */
+    class Server(hover: Component?, rank: String?) {
+        val stats = ArrayList<Stat>()
+        val lines = ArrayList<String>()
+        var action: String? = null
+            private set
+
+        init {
+            for (segments in lines(hover)) {
+                val text = segments.joinToString("") { it.second }
+                val plain = (ChatFormatting.stripFormatting(text) ?: text).trim()
+                if (plain.isEmpty()) continue
+                CLICK.matchEntire(plain)?.let { m ->
+                    action = m.groupValues[1].replaceFirstChar { it.uppercase() }
+                    continue
+                }
+                val stat = STAT.matchEntire(plain)
+                if (stat == null) {
+                    lines += plain
+                    continue
+                }
+                val label = stat.groupValues[1].trim()
+                val value = stat.groupValues[2].trim()
+                if (label.equals("rank", ignoreCase = true) || value.replace("[", "").replace("]", "").equals(rank, ignoreCase = true)) continue
+                stats += Stat(label, value, valueColor(segments, text.indexOf(':') + 1))
+            }
+        }
+
+        /** The color of the first text after [from] in the line. */
+        private fun valueColor(segments: List<Pair<Style, String>>, from: Int): Int {
+            var at = 0
+            for ((style, s) in segments) {
+                val end = at + s.length
+                if (end > from && s.substring(maxOf(0, from - at)).isNotBlank()) return style.color?.value?.let { it or (0xFF shl 24) } ?: Theme.TEXT
+                at = end
+            }
+            return Theme.TEXT
+        }
+
+        private companion object {
+            val STAT = Regex("""(\p{L}[\p{L} ]{0,19}):\s*(.+)""")
+            val CLICK = Regex("""(?i)\W*click to (.+?)\W*""")
+
+            /** The component's text in lines, each its styled pieces. */
+            fun lines(c: Component?): List<List<Pair<Style, String>>> {
+                if (c == null) return emptyList()
+                val out = arrayListOf(ArrayList<Pair<Style, String>>())
+                c.visit<Unit>({ style, s ->
+                    for ((i, part) in s.split('\n').withIndex()) {
+                        if (i > 0) out.add(ArrayList())
+                        if (part.isNotEmpty()) out.last() += style to part
+                    }
+                    Optional.empty()
+                }, Style.EMPTY)
+                return out
+            }
+        }
+    }
+
+    /** "245d 3h 47m 25s" → "245d 3h": a stat short enough for a tile. */
+    fun short(value: String): String {
+        val units = value.split(' ')
+        return if (units.size > 2 && units.all { DURATION.matches(it) }) units.take(2).joinToString(" ") else value
+    }
+
+    private val DURATION = Regex("""\d+[a-z]{1,3},?""")
 
     fun listed(info: PlayerInfo): Component =
         info.tabListDisplayName ?: PlayerTeam.formatNameForTeam(info.team, Component.literal(info.profile.name))
 
-    /** rank · 34 ms · online, or offline. */
-    fun status(f: Facts): String = listOfNotNull(f.rank, f.ping?.let { "$it ms" }, if (f.online) "online" else "offline").joinToString(" · ")
+    /** Ping as three bars, 8 by 7: green, yellow or red, fewer the slower; all dark when unknown. */
+    fun bars(g: GuiGraphics, x: Int, y: Int, ping: Int?) {
+        val (lit, color) = when {
+            ping == null -> 0 to Theme.TRACK
+            ping < 100 -> 3 to Theme.MONEY
+            ping < 250 -> 2 to Theme.TIME
+            else -> 1 to Theme.ARENA
+        }
+        for (i in 0 until 3) {
+            val h = 3 + i * 2
+            g.fill(x + i * 3, y + 7 - h, x + i * 3 + 2, y + 7, if (i < lit) color else Theme.TRACK)
+        }
+    }
 
-    private const val COMPACT_W = 160
+    /** The online dot on a face's corner. */
+    fun dot(g: GuiGraphics, faceX: Int, faceY: Int, size: Int, online: Boolean) {
+        val d = if (size >= 24) 5 else 4
+        val x = faceX + size - d + 1
+        val y = faceY + size - d + 1
+        g.fill(x - 1, y - 1, x + d, y + d, Theme.PANEL or (0xFF shl 24))
+        g.fill(x, y, x + d - 1, y + d - 1, if (online) Theme.MONEY else Theme.FAINT)
+    }
 
-    /** The small card by the mouse at [mx], [my]: the face, names, status, your marks and note, the server's first lines. */
+    /** Your marks on them, as icons in their colors. */
+    fun marks(f: Facts): List<Pair<PixelIcon, Int>> = listOfNotNull(
+        if (f.favorite) PixelIcon.STAR to Theme.SKYNET else null,
+        when (f.vibe) {
+            Vibes.Vibe.TRUSTED -> PixelIcon.UP to Theme.MONEY
+            Vibes.Vibe.WARY -> PixelIcon.DOWN to Theme.WARN
+            null -> null
+        },
+        if (f.muted) PixelIcon.MUTE to Theme.FAINT else null,
+    )
+
+    private const val COMPACT_MIN = 90
+    private const val COMPACT_MAX = 160
+
+    /**
+     * The small card by the mouse at [mx], [my]: the face and its online dot, the name, your marks, ping as bars;
+     * under it the real name when you gave them a nick, and your note.
+     */
     fun compact(g: GuiGraphics, font: Font, name: String, mx: Int, my: Int) {
         val f = Facts(name)
-        val inner = COMPACT_W - 12
-        val server = f.hover?.let { font.split(it, inner) }.orEmpty().take(4)
-        val note = f.note?.let { font.split(Component.literal(it), inner) }.orEmpty().take(2)
         val marks = marks(f)
-        val h = 6 + 18 + 4 + (if (marks.isNotEmpty()) 11 else 0) + note.size * 10 + (if (server.isNotEmpty()) 4 + server.size * 10 else 0) + 4 + 9
+        val label = f.nick ?: name
+        val w = (28 + font.width(label) + marks.size * 11 + 18).coerceIn(COMPACT_MIN, COMPACT_MAX)
+        val note = f.note?.let { font.split(Component.literal(it), w - 14) }.orEmpty().take(2)
+        val h = 24 + note.size * 10 + (if (note.isNotEmpty()) 2 else 0)
         val win = Minecraft.getInstance().window
-        val x = (mx - COMPACT_W - 8).let { if (it < 2) mx + 12 else it }.coerceAtMost(win.guiScaledWidth - COMPACT_W - 2)
+        val x = (mx - w - 8).let { if (it < 2) mx + 12 else it }.coerceAtMost(win.guiScaledWidth - w - 2)
         val y = (my - 8).coerceIn(2, maxOf(2, win.guiScaledHeight - h - 2))
         g.pose().pushPose()
         g.pose().translate(0f, 0f, 400f)
-        Theme.panel(g, x, y, COMPACT_W, h, f.color)
-        var cy = y + 6
-        Slots.face(g, name, x + 8, cy, 16)
-        g.drawString(font, Theme.fit(font, f.nick ?: name, inner - 22), x + 30, cy, f.color, false)
-        g.drawString(font, Theme.fit(font, (if (f.nick != null) "$name · " else "") + status(f), inner - 22), x + 30, cy + 10, Theme.MUTED, false)
-        cy += 22
-        if (marks.isNotEmpty()) {
-            var mxx = x + 8
-            for ((text, color) in marks) {
-                g.drawString(font, text, mxx, cy, color, false)
-                mxx += font.width(text) + 6
-            }
-            cy += 11
+        Theme.card(g, x, y, w, h, f.color)
+        Slots.face(g, name, x + 6, y + 4, 16)
+        dot(g, x + 6, y + 4, 16, f.online)
+        val textX = x + 28
+        val shown = Theme.fit(font, label, w - 28 - 14 - marks.size * 11)
+        val nameY = if (f.nick != null) y + 5 else y + 8
+        g.drawString(font, shown, textX, nameY, f.color, false)
+        var ix = textX + font.width(shown) + 3
+        for ((icon, color) in marks) {
+            icon.draw(g, ix, nameY - 1, 1, color)
+            ix += 11
         }
+        bars(g, x + w - 13, nameY, f.ping)
+        if (f.nick != null) Theme.big(g, font, name, textX.toFloat(), y + 15f, Theme.FAINT, 0.75f, false)
+        var ny = y + 24
         for (line in note) {
-            g.drawString(font, line, x + 8, cy, Theme.TIME, false)
-            cy += 10
+            g.drawString(font, line, x + 8, ny, Theme.TIME, false)
+            ny += 10
         }
-        if (server.isNotEmpty()) {
-            g.fill(x + 8, cy + 1, x + COMPACT_W - 6, cy + 2, Theme.TRACK)
-            cy += 4
-            for (line in server) {
-                g.drawString(font, line, x + 8, cy, Theme.TEXT, false)
-                cy += 10
-            }
-        }
-        Theme.big(g, font, "Click for profile · right-click for more", x + 8f, cy + 4f, Theme.FAINT, 0.75f, false)
         g.pose().popPose()
     }
 
-    /** Your marks on them, as words in their colors. */
-    fun marks(f: Facts): List<Pair<String, Int>> = listOfNotNull(
-        if (f.favorite) "★ Favorite" to Theme.SKYNET else null,
-        f.vibe?.let { "${it.mark} ${it.label}" to it.color },
-        if (f.muted) "Muted" to Theme.FAINT else null,
-    )
+    // ---- the whole card, docked by the open chat
 
-    /** Opens [name]'s card over the chat; back to it on closing. */
+    /** The card open over the chat, if any. */
+    private var card: ProfileView? = null
+
+    /** A DM tab's profile in the members list's place: kept while it is the same player's. */
+    private var side: ProfileView? = null
+
+    /** Opens [name]'s card by the chat, the chat opened first if it is not; the chat stays usable. */
+    @JvmStatic
     fun open(name: String) {
         val mc = Minecraft.getInstance()
-        mc.setScreen(UserCard(name, mc.screen))
-    }
-}
-
-/** A player's whole card, over the screen it was opened from. */
-class UserCard(private val name: String, private val parent: Screen?) : Screen(Component.literal(name)) {
-    private val hits = Hits()
-    private lateinit var nickField: FlatField
-    private lateinit var noteField: FlatField
-
-    private val w = 240
-    private var x = 0
-    private var y = 0
-    private var h = 0
-
-    override fun init() {
-        x = (width - w) / 2
-        nickField = FlatField(font, 0, 0, w - 20, 14, "Only you see it").apply {
-            setMaxLength(32)
-            value = DmTabs.nick(name) ?: ""
-        }
-        noteField = FlatField(font, 0, 0, w - 20, 14, "A note for yourself").apply {
-            setMaxLength(256)
-            value = Notes.get(name) ?: ""
-        }
-        addRenderableWidget(nickField)
-        addRenderableWidget(noteField)
+        if (mc.screen !is ChatScreen) mc.setScreen(ChatScreen(""))
+        card?.blur()
+        card = ProfileView(name, ProfileView.Mode.CARD)
     }
 
-    override fun isPauseScreen() = false
-
-    /** Your nick and note, kept as typed. */
-    private fun keep() {
-        if (nickField.value.trim() != (DmTabs.nick(name) ?: "")) DmTabs.setNick(name, nickField.value)
-        if (noteField.value.trim() != (Notes.get(name) ?: "")) Notes.set(name, noteField.value.trim())
+    fun close() {
+        card?.blur()
+        card = null
     }
 
-    override fun onClose() {
-        keep()
-        minecraft!!.setScreen(parent)
+    /** The DM tab's view of [name], made once per player. */
+    fun side(name: String): ProfileView {
+        val s = side
+        if (s != null && s.name.equals(name, ignoreCase = true)) return s
+        s?.blur()
+        return ProfileView(name, ProfileView.Mode.SIDE).also { side = it }
     }
 
-    override fun render(g: GuiGraphics, mx: Int, my: Int, delta: Float) {
-        parent?.render(g, -1, -1, delta)
-        g.pose().pushPose()
-        g.pose().translate(0f, 0f, 300f)
-        g.fill(0, 0, width, height, 0x80000000.toInt())
-        hits.clear()
-        val f = UserCards.Facts(name)
-        val inner = w - 20
-        val server: List<FormattedCharSequence> = f.hover?.let { font.split(it, inner) }.orEmpty()
-        h = 34 + 14 + (if (server.isNotEmpty()) 14 + server.size * 10 else 0) + 2 * 30 + 18 + 22 + 8
-        y = ((height - h) / 2).coerceAtLeast(4)
+    /** The chat closed: what was typed kept, the card gone. */
+    @JvmStatic
+    fun closed() {
+        close()
+        side?.blur()
+        side = null
+    }
 
-        // a band in their color, their face over it
-        Theme.panel(g, x, y, w, h)
-        g.fill(x, y, x + w, y + 20, Theme.alpha(f.color, 0x60))
-        g.fill(x + 7, y + 9, x + 35, y + 37, Theme.PANEL)
-        Slots.face(g, name, x + 9, y + 11, 24)
-        g.fill(x + 30, y + 31, x + 35, y + 36, Theme.PANEL)
-        g.fill(x + 31, y + 32, x + 34, y + 35, if (f.online) Theme.MONEY else Theme.FAINT)
-        Theme.big(g, font, Theme.fit(font, f.nick ?: name, (inner - 40) * 2 / 3), x + 42f, y + 22f, f.color, 1.25f, false)
-        var cy = y + 40
-        g.drawString(font, Theme.fit(font, (if (f.nick != null) "$name · " else "") + UserCards.status(f), inner), x + 10, cy, Theme.MUTED, false)
-        cy += 14
+    private val CARD_W = ProfileView.Mode.CARD.width
+    private const val GAP = 6
 
-        if (server.isNotEmpty()) {
-            Theme.heading(g, font, "From the server", x + 10, cy)
-            cy += 12
-            for (line in server) {
-                g.drawString(font, line, x + 10, cy, Theme.TEXT, false)
-                cy += 10
+    /** The open card, docked above the chat; else beside it; else over its top right. Screen coordinates. */
+    @JvmStatic
+    fun render(g: GuiGraphics, font: Font, width: Int, height: Int, mx: Int, my: Int) {
+        val c = card ?: return
+        val h = c.height(font)
+        var x = ChatFrame.x
+        var y = ChatFrame.y - GAP - h
+        if (y < 2) {
+            y = (ChatFrame.y + ChatFrame.h - h).coerceIn(2, maxOf(2, height - h - 2))
+            x = when {
+                ChatFrame.x + ChatFrame.w + GAP + CARD_W <= width - 2 -> ChatFrame.x + ChatFrame.w + GAP
+                ChatFrame.x - GAP - CARD_W >= 2 -> ChatFrame.x - GAP - CARD_W
+                else -> {
+                    y = ChatFrame.y + 20
+                    ChatFrame.x + ChatFrame.w - MembersPanel.width(ChatFrame.w) - CARD_W - GAP
+                }
             }
-            cy += 2
         }
-
-        Theme.heading(g, font, "Your nickname for them", x + 10, cy)
-        nickField.place(x + 10, cy + 10, inner, 14)
-        cy += 30
-        Theme.heading(g, font, "Note", x + 10, cy)
-        noteField.place(x + 10, cy + 10, inner, 14)
-        cy += 30
-
-        // your marks: each a chip, lit while on
-        var cx = x + 10
-        cx += hits.chip(g, font, "★ Favorite", f.favorite, Theme.SKYNET, cx, cy, mx, my) { DmTabs.toggleFavorite(name) } + 4
-        for (v in Vibes.Vibe.entries) cx += hits.chip(g, font, "${v.mark} ${v.label}", f.vibe == v, v.color, cx, cy, mx, my) { Vibes.toggle(name, v) } + 4
-        hits.chip(g, font, if (f.muted) "Muted" else "Mute", f.muted, Theme.ARENA, cx, cy, mx, my) { DmTabs.toggleMute(name) }
-        cy += 22
-
-        // what to do: a DM first
-        var bx = x + 10
-        if (!name.equals(minecraft!!.user.name, ignoreCase = true)) {
-            bx += hits.button(g, font, "Message", bx, cy, mx, my, primary = true) {
-                keep()
-                minecraft!!.setScreen(ChatScreen(""))
-                DmTabs.message(name)
-            } + 4
-            bx += hits.button(g, font, "Mention", bx, cy, mx, my) {
-                keep()
-                minecraft!!.setScreen(ChatScreen(ChatApp.draft() + "$name "))
-            } + 4
-        }
-        bx += hits.button(g, font, "Copy name", bx, cy, mx, my) { minecraft!!.keyboardHandler.clipboard = name } + 4
-        val extras = PlayerMenu.extras(name)
-        if (extras.isNotEmpty()) {
-            val at = bx
-            val top = cy + 16
-            hits.button(g, font, "More…", bx, cy, mx, my) { PopupMenu.open(null, extras.toList(), at, top) }
-        }
-        g.pose().popPose()
         g.pose().pushPose()
-        g.pose().translate(0f, 0f, 310f)
-        nickField.render(g, mx, my, delta)
-        noteField.render(g, mx, my, delta)
-        PopupMenu.render(g, font, mx, my)
+        g.pose().translate(0f, 0f, 400f)
+        c.render(g, font, x, y, mx, my, 0, 0)
         g.pose().popPose()
     }
 
-    override fun mouseClicked(mx: Double, my: Double, button: Int): Boolean {
-        if (PopupMenu.click(mx, my)) return true
-        if (hits.click(mx, my)) return true
-        // outside the card: closed, as a popout
-        if (mx < x || mx >= x + w || my < y || my >= y + h) {
-            onClose()
-            return true
-        }
-        return super.mouseClicked(mx, my, button)
+    /** A click, in screen coordinates: on the card, its own; elsewhere the card closes and the click goes on. */
+    @JvmStatic
+    fun click(mx: Double, my: Double, button: Int): Boolean {
+        side?.let { if (!it.contains(mx, my)) it.blur() }
+        val c = card ?: return false
+        if (c.contains(mx, my)) return c.click(mx, my, button)
+        close()
+        return false
     }
 
-    override fun keyPressed(key: Int, scan: Int, mods: Int): Boolean {
-        if (key == GLFW.GLFW_KEY_ENTER && (nickField.isFocused || noteField.isFocused)) {
-            keep()
-            setFocused(null)
+    /** Whether the open card lies over a screen point: nothing under it hovered. */
+    fun covers(mx: Int, my: Int): Boolean = card?.contains(mx.toDouble(), my.toDouble()) == true
+
+    /** The wheel over the card does nothing else. */
+    @JvmStatic
+    fun scroll(mx: Double, my: Double): Boolean = card?.contains(mx, my) == true
+
+    private fun typing(): ProfileView? = listOfNotNull(card, side).firstOrNull { it.typing() }
+
+    /** A key: the card's field's while one has them; Esc closes the card before the chat. */
+    @JvmStatic
+    fun key(key: Int, scan: Int, mods: Int): Boolean {
+        typing()?.let { return it.key(key, scan, mods) }
+        if (key == GLFW.GLFW_KEY_ESCAPE && card != null) {
+            close()
             return true
         }
-        return super.keyPressed(key, scan, mods)
+        return false
     }
+
+    @JvmStatic
+    fun charTyped(codePoint: Int, mods: Int): Boolean = typing()?.char(codePoint, mods) ?: false
 }

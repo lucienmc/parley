@@ -2,6 +2,7 @@ package dev.parley.ui
 
 import dev.pane.PopupMenu
 import dev.parley.Parley
+import dev.parley.chat.DmAlerts
 import dev.parley.chat.DmTabs
 import net.minecraft.client.Minecraft
 
@@ -19,6 +20,15 @@ object PlayerMenu {
 
     /** What other mods add to a player's menu. */
     fun extras(name: String): Array<PopupMenu.Item> = Parley.playerMenu.flatMap { it(name) }.toTypedArray()
+
+    /** Toasts and desktop notifications for their DMs, each on or off. */
+    fun alerts(name: String): List<PopupMenu.Item> {
+        val favorite = DmTabs.isFavorite(name)
+        return listOf(
+            PopupMenu.Item("Toasts", "▤", checked = DmAlerts.toasts(name, favorite)) { DmAlerts.toggleToasts(name, favorite) },
+            PopupMenu.Item("Desktop notifications", "⚑", checked = DmAlerts.desktop(name, favorite)) { DmAlerts.toggleDesktop(name, favorite) },
+        )
+    }
 
     fun dm(name: String) = PopupMenu.Item("Message", "✉") { DmTabs.message(name) }
 

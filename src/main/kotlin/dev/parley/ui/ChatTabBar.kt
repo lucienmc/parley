@@ -9,7 +9,6 @@ import dev.parley.Parley
 import dev.parley.ParleyConfig
 import dev.parley.chat.ActionBarLines
 import dev.parley.chat.Ads
-import dev.parley.chat.DmAlerts
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Prompts
 import net.minecraft.ChatFormatting
@@ -497,11 +496,7 @@ object ChatTabBar {
                 },
             )
         }
-        val favorite = DmTabs.isFavorite(tab)
-        val alerts = listOf(
-            PopupMenu.Item("Toasts", "▤", checked = DmAlerts.toasts(tab.name, favorite)) { DmAlerts.toggleToasts(tab.name, favorite) },
-            PopupMenu.Item("Desktop notifications", "⚑", checked = DmAlerts.desktop(tab.name, favorite)) { DmAlerts.toggleDesktop(tab.name, favorite) },
-        )
+        val alerts = PlayerMenu.alerts(tab.name)
         return listOfNotNull(
             PlayerMenu.profile(tab.name),
             PlayerMenu.favorite(tab.name),
