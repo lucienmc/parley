@@ -32,6 +32,10 @@ class ChannelScreen(
     private var switch: EditBox? = null
     private var servers: EditBox? = null
     private var badge = editing?.badge ?: true
+    private var color = editing?.color ?: ""
+
+    /** Where the color button is, for its swatch. */
+    private var colorY = -1
     private var error: String? = null
 
     private val w get() = minOf(260, width - 40)
@@ -57,6 +61,14 @@ class ChannelScreen(
             pattern = field("Lines it shows", "A regex on the line, colors stripped, e.g. ^\\[L\\]", editing?.pattern ?: "")
             switch = field("Sent on opening it", "A command without the /, e.g. local; empty: nothing", editing?.switch ?: "")
             servers = field("Servers", "Where it is there, comma-separated, as the server names them; empty: all", editing?.servers ?: "")
+            colorY = y
+            addRenderableWidget(
+                FlatButton(left, y, w - 26, 20, colorLabel()) { b ->
+                    color = ChannelColors.next(color)
+                    b.message = colorLabel()
+                },
+            )
+            y += 28
             addRenderableWidget(
                 FlatButton(left, y, w, 20, badgeLabel()) { b ->
                     badge = !badge
@@ -76,6 +88,15 @@ class ChannelScreen(
         }
         addRenderableWidget(FlatButton(bx, y, bw, 20, Component.literal("Cancel")) { onClose() })
         setInitialFocus(fields.first().box)
+    }
+
+    private fun colorLabel() = Component.literal("Color: " + ChannelColors.label(color))
+
+    /** The color it has, automatic or not: by its place among the channels, a new one's after the last. */
+    private fun shownColor(): Int {
+        val customs = DmTabs.customs
+        val at = customs.indexOfFirst { it.name == editing?.name }.takeIf { it >= 0 } ?: customs.size
+        return ChannelColors.of(color, at)
     }
 
     private fun badgeLabel() = Component.literal("Unread badge: " + if (badge) "on" else "off")
@@ -102,6 +123,7 @@ class ChannelScreen(
             tab.switch = switch!!.value.trim().removePrefix("/")
             tab.servers = servers!!.value.trim()
             tab.badge = badge
+            tab.color = color
             tab.enabled = true
         }
         c.save()
@@ -127,6 +149,8 @@ class ChannelScreen(
             g.drawString(font, f.label, left, f.box.y - 10, Theme.MUTED, false)
             g.drawString(font, Theme.fit(font, f.help, w), left, f.box.y + 18, Theme.FAINT, false)
         }
+        // the color's swatch, right of its button
+        if (colorY >= 0) g.fill(left + w - 20, colorY, left + w, colorY + 20, shownColor())
         error?.let { g.drawCenteredString(font, it, width / 2, height - 20, Theme.ARENA) }
         super.render(g, mx, my, delta)
     }

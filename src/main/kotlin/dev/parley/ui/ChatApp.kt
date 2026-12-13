@@ -17,6 +17,7 @@ import dev.parley.chat.FilterSuggest
 import dev.parley.chat.ServerSenders
 import dev.parley.chat.Speakers
 import dev.parley.chat.Translate
+import dev.parley.chat.Vibes
 import net.minecraft.ChatFormatting
 import net.minecraft.client.GuiMessage
 import net.minecraft.client.GuiMessageTag
@@ -484,6 +485,10 @@ object ChatApp {
                 g.drawString(font, nameSeq, nx, ly + 1, Theme.TEXT, false)
                 drawn += Drawn(m, nameSeq, nx, ly + 1)
                 nx += font.width(label) + 4
+                Vibes.get(sender)?.let { v ->
+                    g.drawString(font, v.mark, nx, ly + 1, v.color, false)
+                    nx += font.width(v.mark) + 4
+                }
                 m.line?.rank?.let { rank ->
                     val r = ChatFormatting.stripFormatting(rank)!!.replace("[", "").replace("]", "").trim()
                     if (r.isNotEmpty()) {
@@ -659,6 +664,7 @@ object ChatApp {
             out += PlayerMenu.nickname(sender)
             out += PlayerMenu.note(sender)
             out += PlayerMenu.favorite(sender)
+            out += PlayerMenu.vibes(sender)
             out += PlayerMenu.mute(sender)
             out += PlayerMenu.extras(sender)
             PlayerMenu.ignore(sender)?.let { out += it }
@@ -935,10 +941,13 @@ object ChatApp {
             g.fill(0, y0, w + COMPACT_PAD * 2 + 2, y1, Theme.alpha(Theme.PANEL, (panelAlpha * fade).toInt()))
             g.fill(0, y0, 2, y1, Theme.alpha(edge, (255 * fade * opacity).toInt()))
         }
+        // a line's stripe: the DMs' color, its channel's (Local's, in place of its "[L] "), or the accent
+        fun channel(m: Msg) = if (m.dm) null else DmTabs.channelOf(m.text)
+        fun edge(m: Msg) = if (m.dm) DM_COLOR else DmTabs.color(channel(m)) ?: Theme.ACCENT
         var y = -COMPACT_PAD
         var lines = 0
         var topFade = 0.0
-        recent.firstOrNull()?.let { (m, _) -> backing(y, 0, minOf(1.0, (shownMs - (now - m.at)) / FADE_MS.toDouble()), if (m.dm) DM_COLOR else Theme.ACCENT) }
+        recent.firstOrNull()?.let { (m, _) -> backing(y, 0, minOf(1.0, (shownMs - (now - m.at)) / FADE_MS.toDouble()), edge(m)) }
         var topEdge = Theme.ACCENT
         for ((m, times) in recent) {
             val fade = minOf(1.0, (shownMs - (now - m.at)) / FADE_MS.toDouble())
@@ -948,7 +957,16 @@ object ChatApp {
             val indent = COMPACT_PAD + if (faced) 11 else 0
             // the sender's name in the player list's color, as everywhere else
             val sender = m.sender
-            val colored = if (sender != null) NameColors.colors(sender, m.component)?.let { NameColors.recolor(m.component, sender, it) } ?: m.component else m.component
+            val edge = edge(m)
+            val ch = channel(m)
+            // a DM's lines tinted in the DMs' color, a channel's (not Global's) more faintly in its own
+            val tint = when {
+                m.dm -> Theme.alpha(DM_COLOR, (0x24 * fade).toInt())
+                ch != null -> Theme.alpha(edge, (0x18 * fade).toInt())
+                else -> null
+            }
+            val untagged = ch?.let { DmTabs.tagLength(it, m.text) }?.takeIf { it > 0 }?.let { drop(m.component, it) } ?: m.component
+            val colored = if (sender != null) NameColors.colors(sender, untagged)?.let { NameColors.recolor(untagged, sender, it) } ?: untagged else untagged
             val shown = times(if (m.dm) dmLine(m) else colored, times)
             val parts = font.split(shown, w - indent + COMPACT_PAD) +
                 (if (shownTranslated(m)) font.split(translation(m), w - indent + COMPACT_PAD) else emptyList())
@@ -956,11 +974,11 @@ object ChatApp {
                 if (lines >= maxLines) break
                 y -= lineH
                 lines++
-                // a DM's lines: its stripe and a tint in the DMs' color
-                backing(y, y + lineH, fade, if (m.dm) DM_COLOR else Theme.ACCENT)
-                if (m.dm) g.fill(2, y, w + COMPACT_PAD * 2 + 2, y + lineH, Theme.alpha(DM_COLOR, (0x24 * fade).toInt()))
+                // its stripe, and for a DM's or a channel's lines a tint
+                backing(y, y + lineH, fade, edge)
+                if (tint != null) g.fill(2, y, w + COMPACT_PAD * 2 + 2, y + lineH, tint)
                 topFade = fade
-                topEdge = if (m.dm) DM_COLOR else Theme.ACCENT
+                topEdge = edge
                 g.drawString(font, seq, indent + 2, y + (lineH - 8) / 2, (alpha shl 24) or 0xFFFFFF, false)
                 if (i == 0 && faced) {
                     com.mojang.blaze3d.systems.RenderSystem.enableBlend()

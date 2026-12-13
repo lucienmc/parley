@@ -4,6 +4,7 @@ import dev.parley.Parley
 import dev.parley.ParleyConfig
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.Replacements
+import dev.parley.ui.ChannelColors
 import me.shedaniel.clothconfig2.api.AbstractConfigListEntry
 import me.shedaniel.clothconfig2.api.ConfigBuilder
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder
@@ -76,6 +77,11 @@ object ParleySettings {
             e.startStrField(text("Servers"), t.servers)
                 .setTooltip(text("Where it is there, comma-separated, as the server names them; empty for every server"))
                 .setSaveConsumer { t.servers = it.trim() }
+                .build(),
+            e.startSelector(text("Color"), ChannelColors.names.toTypedArray(), t.color)
+                .setNameProvider { text(ChannelColors.label(it)) }
+                .setTooltip(text("The stripe of its lines in the chat while playing, and its # in the sidebar"))
+                .setSaveConsumer { t.color = it }
                 .build(),
             e.startBooleanToggle(text("Unread badge"), t.badge)
                 .setTooltip(text("How many of its lines came while it wasn't open"))

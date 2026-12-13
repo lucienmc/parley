@@ -33,6 +33,9 @@ class ParleyConfig {
     /** Notes about players, by their lowercased name. */
     var notes: MutableMap<String, String> = HashMap()
 
+    /** How you rate players, by their lowercased name: 1 chill, -1 a jerk. */
+    var vibes: MutableMap<String, Int> = HashMap()
+
     /** Per player, by lowercased name: toasts on or off whatever [dmAlerts] says for them. */
     var dmToastsFor: MutableMap<String, Boolean> = HashMap()
 
@@ -142,8 +145,10 @@ class ParleyConfig {
         var badge: Boolean = true,
         /** The network's servers it is there on, comma-separated (economy, skyblock); empty for all. */
         var servers: String = "",
+        /** Its color, a name of [dev.parley.ui.ChannelColors]; empty for one picked by its place. */
+        var color: String = "",
     ) {
-        fun copy() = ChatTab(name, short, enabled, pattern, switch, badge, servers)
+        fun copy() = ChatTab(name, short, enabled, pattern, switch, badge, servers, color)
 
         fun serverList(): List<String> = servers.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
     }

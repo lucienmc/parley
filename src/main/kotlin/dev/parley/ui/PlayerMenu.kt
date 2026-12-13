@@ -4,6 +4,7 @@ import dev.pane.PopupMenu
 import dev.parley.Parley
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Notes
+import dev.parley.chat.Vibes
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.ChatScreen
 
@@ -21,6 +22,11 @@ object PlayerMenu {
     }
 
     fun favorite(name: String) = PopupMenu.Item("Favorite", "★", checked = DmTabs.isFavorite(name)) { DmTabs.toggleFavorite(name) }
+
+    /** Chill or a jerk: a mark by their name wherever it shows; again to take it away. */
+    fun vibes(name: String): Array<PopupMenu.Item> = Vibes.Vibe.entries.map { v ->
+        PopupMenu.Item(v.label, v.mark, checked = Vibes.get(name) == v) { Vibes.toggle(name, v) }
+    }.toTypedArray()
 
     /** Their DMs still come, quietly: no toast, sound, desktop notification or red badge. */
     fun mute(name: String) = PopupMenu.Item("Mute", "♪", checked = DmTabs.isMuted(name)) { DmTabs.toggleMute(name) }

@@ -139,11 +139,21 @@ object ChatTabBar {
         for (name in shown) {
             val tab = unread.firstOrNull { it.name == name }
             if (tab != null) g.fill(x - 1, y - 1, x + FACE + 1, y + FACE + 1, ((0x80 + 0x7F * pulse).toInt() shl 24) or (Theme.ARENA and 0xFFFFFF))
+            // a favorite online stays solid while the rest of the widget is see-through
+            val solid = tab == null && fade < 1f && DmTabs.isOnline(name)
+            if (solid) {
+                g.flush()
+                g.setColor(1f, 1f, 1f, 1f)
+            }
             Slots.face(g, name, x, y, FACE)
             if (tab != null) {
                 badge(g, font, tab.unread, x + FACE - 4, y - 4)
             } else {
                 onlineDot(g, x + FACE - 2, y + FACE - 2, DmTabs.isOnline(name))
+            }
+            if (solid) {
+                g.flush()
+                g.setColor(1f, 1f, 1f, fade)
             }
             x += step
         }
@@ -300,7 +310,8 @@ object ChatTabBar {
             if (Parley.config.dmOnlineDots) onlineDot(g, 6 + FACE - 2, y + FACE, DmTabs.isOnline(tab.name))
             textX = 6 + FACE + 5
         } else {
-            g.drawString(font, "#", 7, y + 2, Theme.FAINT, false)
+            // a channel's # in its color, as the stripe of its lines while playing
+            g.drawString(font, "#", 7, y + 2, DmTabs.color(tab) ?: Theme.FAINT, false)
             textX = 17
         }
         // a favorite: a small yellow star after the name
@@ -470,6 +481,7 @@ object ChatTabBar {
             PlayerMenu.favorite(tab.name),
             PopupMenu.Item("Toasts", "▤", checked = DmAlerts.toasts(tab.name, favorite)) { DmAlerts.toggleToasts(tab.name, favorite) },
             PopupMenu.Item("Desktop notifications", "⚑", checked = DmAlerts.desktop(tab.name, favorite)) { DmAlerts.toggleDesktop(tab.name, favorite) },
+            *PlayerMenu.vibes(tab.name),
             PlayerMenu.mute(tab.name),
             *PlayerMenu.extras(tab.name),
             PopupMenu.separator(),

@@ -8,6 +8,7 @@ import dev.parley.Parley
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Notes
 import dev.parley.chat.Players
+import dev.parley.chat.Vibes
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -15,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.Style
 import net.minecraft.util.Mth
 import net.minecraft.world.scores.PlayerTeam
 import org.lwjgl.glfw.GLFW
@@ -236,7 +238,12 @@ object MembersPanel {
         if (unread) g.fill(x + w - 5 - pingW, y + 4, x + w - 2 - pingW, y + 7, Theme.TIME)
         val textX = x + 3 + FACE + 4
         val label = DmTabs.nick(m.name) ?: m.name
-        val fitted = Theme.fit(font, label, x + w - 5 - pingW - 3 - textX)
+        val vibe = Vibes.get(m.name)
+        val vibeW = vibe?.let { font.width(it.mark) + 3 } ?: 0
+        val fitted = Theme.fit(font, label, x + w - 5 - pingW - 3 - textX - vibeW)
+        if (vibe != null) {
+            g.drawString(font, vibe.mark, textX + font.width(fitted) + 3, y + 2, if (m.online) vibe.color else Theme.alpha(vibe.color, 0x70), false)
+        }
         if (m.online) {
             g.drawString(font, NameColors.text(m.name, fitted, null, colors?.first() ?: Theme.TEXT), textX, y + 2, Theme.TEXT, false)
         } else {
@@ -275,10 +282,11 @@ object MembersPanel {
             if (ms > 0) out += Component.literal("$ms ms").withStyle(ChatFormatting.GRAY)
         }
         DmTabs.nick(m.name)?.let { out += Component.literal("“$it”").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.ITALIC) }
+        Vibes.get(m.name)?.let { out += Component.literal("${it.mark} ${it.label}").withStyle(Style.EMPTY.withColor(it.color and 0xFFFFFF)) }
         Notes.get(m.name)?.let { note ->
             val font = Minecraft.getInstance().font
             for (line in note.lines()) {
-                for (part in font.splitter.splitLines(line, 160, net.minecraft.network.chat.Style.EMPTY)) {
+                for (part in font.splitter.splitLines(line, 160, Style.EMPTY)) {
                     out += Component.literal(part.string).withStyle(ChatFormatting.GOLD)
                 }
             }
@@ -320,6 +328,7 @@ object MembersPanel {
         PlayerMenu.note(name),
         PopupMenu.separator(),
         PlayerMenu.favorite(name),
+        *PlayerMenu.vibes(name),
         PlayerMenu.mute(name),
         *PlayerMenu.extras(name),
         PopupMenu.separator(),

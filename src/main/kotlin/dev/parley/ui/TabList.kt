@@ -3,11 +3,13 @@ package dev.parley.ui
 import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.chat.DmTabs
+import dev.parley.chat.Vibes
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.Style
 
 /**
  * The player list (Tab), made more useful: ping in ms in place of the bars, favorites then the players you
@@ -42,10 +44,12 @@ object TabList {
         val nick = DmTabs.nick(name)
         // a server nick hides who it is: their account's name, when the shown one doesn't have it
         val hidden = !(ChatFormatting.stripFormatting(shown.string) ?: "").contains(name, ignoreCase = true)
-        if (tab == null && nick == null && !hidden) return shown
+        val vibe = Vibes.get(name)
+        if (tab == null && nick == null && !hidden && vibe == null) return shown
         val out = Component.empty()
         if (tab != null && DmTabs.isFavorite(tab)) out.append(Component.literal("★ ").withStyle(ChatFormatting.GOLD))
         out.append(shown)
+        if (vibe != null) out.append(Component.literal(" ${vibe.mark}").withStyle(Style.EMPTY.withColor(vibe.color and 0xFFFFFF)))
         if (hidden) out.append(Component.literal(" ($name)").withStyle(ChatFormatting.GRAY))
         if (nick != null) out.append(Component.literal(" “$nick”").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.ITALIC))
         if (tab != null && tab.unread > 0) out.append(Component.literal(" ✉${tab.unread}").withStyle(ChatFormatting.YELLOW))

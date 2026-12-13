@@ -3,6 +3,7 @@ package dev.parley.chat
 import dev.parley.Channel
 import dev.parley.Parley
 import dev.parley.ParleyConfig
+import dev.parley.ui.ChannelColors
 import dev.parley.ui.ChatPeek
 import dev.parley.ui.ChatTabBar
 import dev.parley.ui.DmFeed
@@ -488,6 +489,24 @@ object DmTabs {
         if (tab.isCustom) return line == null && !ad && tab.regex!!.containsMatchIn(text)
         return line != null && tab.name.equals(line.username, ignoreCase = true)
     }
+
+    /**
+     * The channel a line of Global's or the compact chat's is from, formatting stripped: one of the config's here
+     * (Local) or another mod's shown (Arena's news); null for none.
+     */
+    fun channelOf(text: String): Tab? =
+        here().firstOrNull { it.regex!!.containsMatchIn(text) } ?: channelTabs().firstOrNull { val c = it.channel!!; c.shown() && c.owns(text) }
+
+    /** A channel's color, see [ChannelColors]; null for Global, Server and Spam, which have none of their own. */
+    fun color(tab: Tab?): Int? = when {
+        tab == null -> null
+        tab.channel != null -> tab.channel.color()
+        tab in customs -> ChannelColors.of(tab.custom!!.color, customs.indexOf(tab))
+        else -> null
+    }
+
+    /** How many characters of the line, formatting stripped, are the channel's tag at its start ("[L] "), to leave out. */
+    fun tagLength(tab: Tab, text: String): Int = tab.regex?.find(text)?.range?.takeIf { it.first == 0 }?.let { it.last + 1 } ?: 0
 
     /** Whether a line, formatting stripped, is one of the channels' here (Local's), so not Global's. */
     fun inChannel(text: String): Boolean = here().any { it.regex?.containsMatchIn(text) == true }

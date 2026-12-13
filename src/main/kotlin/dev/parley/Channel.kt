@@ -1,6 +1,7 @@
 package dev.parley
 
 import dev.pane.PopupMenu
+import dev.pane.Theme
 
 /**
  * A channel another mod adds between the config's channels and Spam, as Skynet's # Arena: the lines it [owns]
@@ -15,6 +16,9 @@ abstract class Channel(val name: String, val short: String) {
 
     /** Whether the channel is there now: on in its settings, and of use where we are. */
     abstract fun shown(): Boolean
+
+    /** Its color: the stripe of its lines in the compact chat, its # in the sidebar. A [Theme] token. */
+    open fun color(): Int = Theme.ACCENT
 
     /** Its unread count as a red badge rather than a dim number. */
     open fun badge(): Boolean = false

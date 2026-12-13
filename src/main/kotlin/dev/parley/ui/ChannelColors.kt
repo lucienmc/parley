@@ -1,0 +1,34 @@
+package dev.parley.ui
+
+import dev.pane.Theme
+
+/**
+ * The colors a channel of the config's can have, Theme's own, by the name the config keeps: its stripe in the
+ * compact chat and its # in the sidebar. Empty is automatic, by its place among the channels.
+ */
+object ChannelColors {
+    val all: List<Pair<String, Int>> = listOf(
+        "blue" to Theme.INFO,
+        "green" to Theme.MONEY,
+        "yellow" to Theme.TIME,
+        "orange" to Theme.WARN,
+        "teal" to Theme.BOT,
+        "gold" to Theme.SKYNET,
+        "purple" to Theme.DM,
+        "red" to Theme.ARENA,
+    )
+
+    /** What automatic picks from: not the DMs' purple nor the arena's red. */
+    private const val AUTO = 6
+
+    /** The names, automatic ("") first, for a selector. */
+    val names: List<String> = listOf("") + all.map { it.first }
+
+    /** The color named, or for "" (or a name no longer known) the [index]th channel's. */
+    fun of(name: String, index: Int): Int = all.firstOrNull { it.first == name }?.second ?: all[index.mod(AUTO)].second
+
+    fun label(name: String): String = if (name.isEmpty()) "Automatic" else name.replaceFirstChar { it.uppercase() }
+
+    /** The one after it, back to automatic after the last. */
+    fun next(name: String): String = names[(names.indexOf(name) + 1).mod(names.size)]
+}
