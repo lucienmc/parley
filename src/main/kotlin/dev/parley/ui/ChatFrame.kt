@@ -1,6 +1,7 @@
 package dev.parley.ui
 
 import dev.parley.Parley
+import dev.parley.chat.DmTabs
 import dev.pane.Theme
 import net.minecraft.client.gui.GuiGraphics
 
@@ -41,11 +42,26 @@ object ChatFrame {
         y = (height - h) / 2
     }
 
-    /** A window's edge, a line around it: what is inside is the columns', as see-through as the settings say. */
+    /**
+     * The channel open, as a color, to know it at a glance: a DM's purple, a channel's own color (Global's, Server's
+     * and Spam's from the settings), else the accent.
+     */
+    @JvmStatic
+    fun color(): Int {
+        val tab = DmTabs.selected()
+        return when {
+            tab != null && !tab.isCustom -> Theme.DM
+            else -> DmTabs.color(tab) ?: Theme.ACCENT
+        }
+    }
+
+    /** A window's edge, a line around it in the channel's color: inside is the columns', as see-through as the settings say. */
     @JvmStatic
     fun background(g: GuiGraphics) {
         if (!windowed()) return
-        g.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.TRACK)
+        val c = color()
+        g.renderOutline(x - 1, y - 1, w + 2, h + 2, c)
+        g.renderOutline(x - 2, y - 2, w + 4, h + 4, c)
     }
 
     /** A scissor in the frame's coordinates: the game's own takes the screen's, whatever the pose. */

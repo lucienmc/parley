@@ -1,22 +1,20 @@
 package dev.parley.ui
 
 import com.mojang.blaze3d.systems.RenderSystem
+import dev.pane.FlatField
 import dev.pane.PopupMenu
 import dev.pane.Slots
 import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.chat.DmTabs
-import dev.parley.chat.Notes
 import dev.parley.chat.Players
 import dev.parley.chat.Vibes
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.Style
 import net.minecraft.util.Mth
 import net.minecraft.world.scores.PlayerTeam
 import org.lwjgl.glfw.GLFW
@@ -25,7 +23,9 @@ import org.lwjgl.glfw.GLFW
  * While chatting, the players on the chat's right, as Discord's members list: favorites, then each rank as its
  * own group, in the order the server sorts its player list (by team), then who is offline, dimmed: favorites,
  * players with a tab open, and whoever left lately. Names in the player list's colors, faces, ping. A box at
- * the top finds a player. Click one to message them, right-click for more: nickname, note, favorite. Where the screen is too narrow for names, only faces.
+ * the top finds a player. Hover one for their card in small, click for the whole card, right-click for more. Each
+ * group folds by its heading, and is tinted in its rank's color; the list folds to faces by its corner button, or
+ * where the screen is too narrow for names.
  */
 object MembersPanel {
     private const val WIDE = 110
@@ -50,14 +50,18 @@ object MembersPanel {
 
     private sealed class Entry(val y: Int, val h: Int)
 
-    private class Section(y: Int, val text: String) : Entry(y, SECTION)
+    /** A group's heading; [bottom] where its rows end, [color] its rank's. */
+    private class Section(y: Int, val group: String, val count: Int, val color: Int?) : Entry(y, SECTION) {
+        var bottom = y + SECTION
+        val folded get() = group in Parley.config.membersFolded
+    }
 
     private class Row(y: Int, val member: Member) : Entry(y, ROW)
 
     private var scroll = 0
 
     /** The find box: made with the chat, its keys given by the chat app. */
-    private var find: EditBox? = null
+    private var find: FlatField? = null
 
     private fun shown(): Boolean =
         Parley.config.membersList && Parley.active() && Minecraft.getInstance().connection != null
@@ -71,7 +75,7 @@ object MembersPanel {
         val chatRight = if (ChatApp.focused()) ChatTabBar.sideWidth() + 240 else ChatTabBar.chatShift() + 8 + Mth.ceil(chat.width * chat.scale)
         val room = screen - chatRight - 4
         return when {
-            room >= WIDE -> WIDE
+            room >= WIDE && !Parley.config.membersNarrow -> WIDE
             room >= NARROW -> NARROW
             else -> 0
         }
@@ -79,10 +83,9 @@ object MembersPanel {
 
     /** The chat opened: an empty find box. */
     fun opened() {
-        val box = EditBox(Minecraft.getInstance().font, 0, 0, 80, 9, Component.literal("Find player"))
-        box.setBordered(false)
+        val box = FlatField(Minecraft.getInstance().font, 0, 0, WIDE, 12, "Find player")
+        box.clearable = true
         box.setMaxLength(32)
-        box.setHint(Component.literal("Find player").withStyle(ChatFormatting.DARK_GRAY))
         box.setResponder { scroll = 0 }
         find = box
     }
@@ -135,27 +138,40 @@ object MembersPanel {
         return before.replace(SEPARATORS, " ").trim().replace(SPACES, " ").ifEmpty { null }
     }
 
-    private fun top(wide: Boolean) = if (wide) TOP else 0
+    /** Narrow, a button to widen it sits at the top. */
+    private fun top(wide: Boolean) = if (wide) TOP else 12
 
     private fun layout(wide: Boolean): List<Entry> {
         val out = ArrayList<Entry>()
         var y = top(wide) + 2 - scroll
         var group: String? = null
+        var section: Section? = null
         val members = members()
         val counts = members.groupingBy { it.group }.eachCount()
         for (m in members) {
             if (m.group != group) {
-                if (group != null) y += 4
+                section?.bottom = y
+                if (group != null) y += 3
                 group = m.group
                 if (wide) {
-                    out += Section(y, "${m.group} · ${counts[m.group]}")
+                    section = Section(y, m.group, counts[m.group] ?: 0, groupColor(m))
+                    out += section
                     y += SECTION
                 }
             }
+            if (section?.folded == true) continue
             out += Row(y, m)
             y += ROW
         }
+        section?.bottom = y
         return out
+    }
+
+    /** A group's color: favorites' gold, a rank's as its first member's name shows it; none offline. */
+    private fun groupColor(m: Member): Int? = when {
+        m.favorite -> Theme.SKYNET
+        m.info == null -> null
+        else -> NameColors.listColors(shown(m.info), m.name)?.first()
     }
 
     private fun bottom(height: Int) = if (ChatApp.focused()) height else height - INPUT
@@ -176,8 +192,21 @@ object MembersPanel {
         return entries.firstOrNull { it is Row && my >= it.y && my < it.y + it.h } as Row?
     }
 
+    private fun sectionAt(entries: List<Entry>, x: Int, wide: Boolean, height: Int, mx: Double, my: Double): Section? {
+        if (mx < x || my < top(wide) || my >= bottom(height)) return null
+        return entries.firstOrNull { it is Section && my >= it.y && my < it.y + it.h } as Section?
+    }
+
+    /** The corner button that folds the list to faces, or back. */
+    private fun foldButton(x: Int, w: Int, wide: Boolean): IntArray = if (wide) intArrayOf(x + w - 13, 3, x + w - 3, TOP - 3) else intArrayOf(x + 1, 1, x + w - 1, 11)
+
+    /** Who the mouse is on, and since when: their small card after a moment. */
+    private var hoverName: String? = null
+    private var hoverSince = 0L
+    private const val CARD_MS = 250L
+
     /** The find box's place, at the list's top. */
-    private fun findBox(x: Int, w: Int): IntArray = intArrayOf(x + 4, 3, x + w - 4, TOP - 3)
+    private fun findBox(x: Int, w: Int): IntArray = intArrayOf(x + 4, 3, x + w - 16, TOP - 3)
 
     @JvmStatic
     fun render(g: GuiGraphics, font: Font, width: Int, height: Int, mx: Int, my: Int) {
@@ -192,28 +221,45 @@ object MembersPanel {
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
         g.fill(x, 0, width, bottom, ChatFrame.background())
         g.fill(x, 0, width, bottom, ChatTabBar.SIDE_SHADE)
+        // the fold button: » to faces, « back
+        run {
+            val (fx0, fy0, fx1, fy1) = foldButton(x, w, wide)
+            val over = mx in fx0 until fx1 && my in fy0 until fy1
+            if (over) g.fill(fx0, fy0, fx1, fy1, Theme.HOVER)
+            val mark = if (wide) "»" else "«"
+            g.drawString(font, mark, (fx0 + fx1 - font.width(mark)) / 2 + 1, (fy0 + fy1 - 8) / 2, if (over) Theme.TEXT else Theme.FAINT, false)
+        }
         val box = find
         if (wide && box != null) {
             val (bx0, by0, bx1, by1) = findBox(x, w)
-            g.fill(bx0, by0, bx1, by1, Theme.FIELD)
-            if (box.isFocused) g.fill(bx0, by1 - 1, bx1, by1, Theme.ACCENT)
-            box.x = bx0 + 4
-            box.y = by0 + 2
-            box.width = bx1 - bx0 - 14
+            box.place(bx0, by0, bx1 - bx0, by1 - by0)
             box.render(g, mx, my, 0f)
-            if (box.value.isNotEmpty()) g.drawString(font, "✕", bx1 - 9, by0 + 2, Theme.MUTED, false)
         }
         ChatFrame.scissor(g, x, top(wide), width, bottom)
+        // each group tinted in its rank's color
+        if (Parley.config.membersTint) {
+            for (e in entries) if (e is Section && e.color != null) g.fill(x, e.y, width, e.bottom, Theme.alpha(e.color, 0x16))
+        }
         for (e in entries) {
             when (e) {
-                is Section -> Theme.big(g, font, e.text, x + 6f, e.y + 5f, Theme.FAINT, 0.75f, false)
+                is Section -> {
+                    val over = !PopupMenu.isOpen() && mx >= x && my >= e.y && my < e.y + e.h
+                    val text = (if (e.folded) "▸ " else "▾ ") + "${e.group} · ${e.count}"
+                    Theme.big(g, font, text, x + 5f, e.y + 5f, if (over) Theme.MUTED else Theme.FAINT, 0.75f, false)
+                }
                 is Row -> row(g, font, e, x, w, e === hovered)
             }
         }
         if (entries.isEmpty() && box?.value?.isNotEmpty() == true) g.drawString(font, "Nobody", x + 6, top(wide) + 4, Theme.FAINT, false)
         g.disableScissor()
         g.pose().popPose()
-        if (hovered != null) g.renderComponentTooltip(font, tooltip(hovered.member), mx, my)
+        // their small card, once the mouse stays on them
+        val name = hovered?.member?.name
+        if (name != hoverName) {
+            hoverName = name
+            hoverSince = System.currentTimeMillis()
+        }
+        if (name != null && System.currentTimeMillis() - hoverSince >= CARD_MS) UserCards.compact(g, font, name, x, my)
     }
 
     private fun row(g: GuiGraphics, font: Font, row: Row, x: Int, w: Int, hovered: Boolean) {
@@ -268,71 +314,51 @@ object MembersPanel {
         else -> "${minOf(ms, 9999)}" to Theme.ARENA
     }
 
-    private fun tooltip(m: Member): List<Component> {
-        val out = ArrayList<Component>()
-        val info = m.info
-        if (info == null) {
-            out += Component.literal(m.name).withStyle(ChatFormatting.GRAY)
-            out += Component.literal("Offline").withStyle(ChatFormatting.DARK_GRAY)
-        } else {
-            out += shown(info)
-            val shown = ChatFormatting.stripFormatting(out[0].string) ?: ""
-            if (!shown.contains(m.name, ignoreCase = true)) out += Component.literal(m.name).withStyle(ChatFormatting.GRAY)
-            val ms = info.latency
-            if (ms > 0) out += Component.literal("$ms ms").withStyle(ChatFormatting.GRAY)
-        }
-        DmTabs.nick(m.name)?.let { out += Component.literal("“$it”").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.ITALIC) }
-        Vibes.get(m.name)?.let { out += Component.literal("${it.mark} ${it.label}").withStyle(Style.EMPTY.withColor(it.color and 0xFFFFFF)) }
-        Notes.get(m.name)?.let { note ->
-            val font = Minecraft.getInstance().font
-            for (line in note.lines()) {
-                for (part in font.splitter.splitLines(line, 160, Style.EMPTY)) {
-                    out += Component.literal(part.string).withStyle(ChatFormatting.GOLD)
-                }
-            }
-        }
-        out += Component.literal("Click to message · right-click for more").withStyle(ChatFormatting.DARK_GRAY)
-        return out
-    }
-
-    /** A click on a member messages them; on the find box, it takes the keys. True if it was on the list. */
+    /** A click on a member opens their card; on a heading folds its group; on the find box, it takes the keys. True if it was on the list. */
     @JvmStatic
     fun click(width: Int, height: Int, mx: Double, my: Double, button: Int): Boolean {
         val w = width(width)
         if (w == 0 || mx < width - w || my >= bottom(height)) return false
         val wide = w == WIDE
+        val (fx0, fy0, fx1, fy1) = foldButton(width - w, w, wide)
+        if (mx >= fx0 && mx < fx1 && my >= fy0 && my < fy1) {
+            Parley.config.membersNarrow = wide
+            Parley.config.save()
+            return true
+        }
         val box = find
         if (wide && box != null && my < TOP) {
             val (bx0, by0, bx1, by1) = findBox(width - w, w)
             if (mx >= bx0 && mx < bx1 && my >= by0 && my < by1) {
-                if (mx >= bx1 - 11 && box.value.isNotEmpty()) box.value = ""
                 ChatApp.focusBox(box)
                 box.mouseClicked(mx, my, button)
             }
             return true
         }
-        val row = at(placed(wide, height), width - w, wide, height, mx, my) ?: return true
+        val entries = placed(wide, height)
+        sectionAt(entries, width - w, wide, height, mx, my)?.let { s ->
+            val folded = Parley.config.membersFolded
+            if (!folded.remove(s.group)) folded += s.group
+            Parley.config.save()
+            return true
+        }
+        val row = at(entries, width - w, wide, height, mx, my) ?: return true
         val name = row.member.name
         when (button) {
-            GLFW.GLFW_MOUSE_BUTTON_LEFT -> DmTabs.message(name)
+            GLFW.GLFW_MOUSE_BUTTON_LEFT -> UserCards.open(name)
             GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(DmTabs.nick(name) ?: name, menu(name), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
         }
         return true
     }
 
     private fun menu(name: String): List<PopupMenu.Item> = listOf(
+        PlayerMenu.profile(name),
         PlayerMenu.dm(name),
         PlayerMenu.copyName(name),
         PopupMenu.separator(),
-        PlayerMenu.nickname(name),
-        PlayerMenu.note(name),
-        PopupMenu.separator(),
         PlayerMenu.favorite(name),
-        *PlayerMenu.vibes(name),
         PlayerMenu.mute(name),
         *PlayerMenu.extras(name),
-        PopupMenu.separator(),
-        *listOfNotNull(PlayerMenu.ignore(name)).toTypedArray(),
     )
 
     @JvmStatic

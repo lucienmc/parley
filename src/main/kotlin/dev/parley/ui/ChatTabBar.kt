@@ -254,7 +254,8 @@ object ChatTabBar {
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
         g.fill(0, 0, SIDE, bottom, ChatFrame.background())
         g.fill(0, 0, SIDE, bottom, SIDE_SHADE)
-        g.fill(0, 0, 2, bottom, Theme.ACCENT)
+        // the stripe in the open channel's color
+        g.fill(0, 0, 2, bottom, ChatFrame.color())
         ChatFrame.scissor(g, 0, 0, SIDE, bottom)
         for (e in entries) {
             when (e) {
@@ -286,7 +287,7 @@ object ChatTabBar {
         // the open tab as Pane's picked row: raised, an edge in the accent
         if (open) {
             g.fill(2, y, SIDE, y + ROW, Theme.RAISED)
-            g.fill(2, y, 4, y + ROW, Theme.ACCENT)
+            g.fill(2, y, 4, y + ROW, ChatFrame.color())
         } else if (hovered) {
             g.fill(2, y, SIDE, y + ROW, Theme.HOVER)
         }
@@ -497,18 +498,17 @@ object ChatTabBar {
             )
         }
         val favorite = DmTabs.isFavorite(tab)
-        return listOf(
-            PlayerMenu.favorite(tab.name),
+        val alerts = listOf(
             PopupMenu.Item("Toasts", "▤", checked = DmAlerts.toasts(tab.name, favorite)) { DmAlerts.toggleToasts(tab.name, favorite) },
             PopupMenu.Item("Desktop notifications", "⚑", checked = DmAlerts.desktop(tab.name, favorite)) { DmAlerts.toggleDesktop(tab.name, favorite) },
-            *PlayerMenu.vibes(tab.name),
+        )
+        return listOfNotNull(
+            PlayerMenu.profile(tab.name),
+            PlayerMenu.favorite(tab.name),
+            PopupMenu.sub("Notifications", "⚑", alerts),
             PlayerMenu.mute(tab.name),
             *PlayerMenu.extras(tab.name),
             PopupMenu.separator(),
-            PlayerMenu.nickname(tab.name),
-            PlayerMenu.note(tab.name),
-            PopupMenu.separator(),
-            *listOfNotNull(PlayerMenu.ignore(tab.name)).toTypedArray(),
             PopupMenu.Item("Close tab", "✖", danger = true) { DmTabs.close(tab) },
         )
     }

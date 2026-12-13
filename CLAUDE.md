@@ -25,6 +25,10 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 - `build.gradle` names its plugins without versions: they are in `settings.gradle`, used only when Parley is the root.
 - Config `config/parley.json`, data `<game dir>/parley/`. Settings in Pane's settings kit: `ParleySettings.settings()`
   (pages for a hub too), opened through the `Parley.settings` hook (Mod Menu, Global's right-click menu). No Cloth Config.
+- Players: `UserCard` (click a face or name) holds what the server says of them and what you keep (nick, note,
+  favorite, trusted or wary, mute); its compact form is the members list's hover. Menus stay short: what is about a
+  player goes on the card. Mute never deletes: messages are obscured or hidden from view (`muteMode`).
+- Controls come from Pane (`Hits`, `FlatField`, `PopupMenu`...): none drawn by hand here.
 
 ```sh
 ./gradlew build

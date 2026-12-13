@@ -142,8 +142,25 @@ class ParleyConfig {
     /** The player list (Tab) shows ping in ms, favorites and DM partners first, nicks, and how many are online. */
     var betterTabList = true
 
-    /** Players muted, by lowercased name: their DMs still come into their tab, but no toast, sound or red badge. */
+    /**
+     * Players muted, by lowercased name: no toast, sound or red badge for their DMs, and their messages obscured
+     * or hidden as [muteMode] says. Nothing of theirs is deleted.
+     */
     var muted: MutableList<String> = ArrayList()
+
+    enum class MuteMode { OBSCURE, HIDE }
+
+    /** Muted players' messages: obscured, a click shows one; or hidden from view altogether. */
+    var muteMode = MuteMode.OBSCURE
+
+    /** Members list: its groups' backgrounds tinted with their rank's color. */
+    var membersTint = true
+
+    /** Members list folded to faces, by its corner button. */
+    var membersNarrow = false
+
+    /** Members list groups folded, by their heading. */
+    var membersFolded: MutableList<String> = ArrayList()
 
     /**
      * A chat tab of its own, between Global and the players': the lines its regex finds, formatting

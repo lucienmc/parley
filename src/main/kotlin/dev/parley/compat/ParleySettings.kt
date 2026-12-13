@@ -41,6 +41,11 @@ object ParleySettings {
 
     private fun percent(v: Int) = "$v%"
 
+    private fun muteMode(m: ParleyConfig.MuteMode) = when (m) {
+        ParleyConfig.MuteMode.OBSCURE -> "Obscured"
+        ParleyConfig.MuteMode.HIDE -> "Hidden"
+    }
+
     private fun days(d: Int) = when (d) {
         0 -> "Always"
         365 -> "A year"
@@ -79,7 +84,16 @@ object ParleySettings {
                     description = "Messages leave it open for the next, as Discord does; commands still close it"
                 }
                 toggle("Members list while chatting", ParleyConfig::membersList) {
-                    description = "The players online, on the chat's right while it is open. Click one to message them"
+                    description = "The players online, on the chat's right while it is open. Hover one for their card, click for the whole card"
+                }
+                toggle("Members list groups in their rank's color", ParleyConfig::membersTint) {
+                    description = "Each group's background tinted with its rank's color"
+                    shownIf = { Parley.config.membersList }
+                }
+                choice("Muted players' messages", ParleyConfig::muteMode, ::muteMode) {
+                    description = "Mute someone from their card or a right-click. Their messages are never deleted, only kept from view; " +
+                        "obscured ones show on a click"
+                    keywords = listOf("mute", "ignore", "block", "hide")
                 }
                 toggle("Better player list", ParleyConfig::betterTabList) {
                     description = "The player list (Tab) in Parley's look: favorites and players you DM first, ping in ms, your nicks for them. Off: the game's"

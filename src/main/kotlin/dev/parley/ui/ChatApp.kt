@@ -1,6 +1,8 @@
 package dev.parley.ui
 
 import dev.pane.Ask
+import dev.pane.FlatField
+import dev.pane.Hits
 import dev.pane.PopupMenu
 import dev.pane.Slots
 import dev.pane.Theme
@@ -14,6 +16,7 @@ import dev.parley.chat.ChatHistory
 import dev.parley.chat.ChatLine
 import dev.parley.chat.DmTabs
 import dev.parley.chat.FilterSuggest
+import dev.parley.chat.Profiles
 import dev.parley.chat.Prompts
 import dev.parley.chat.ServerSenders
 import dev.parley.chat.Speakers
@@ -29,6 +32,7 @@ import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.entity.player.ChatVisiblity
@@ -120,10 +124,23 @@ object ChatApp {
         val now = System.currentTimeMillis()
         val m = Msg(message, tag, now, now - commandAt < REPLY_MS, session)
         all.addLast(m)
+        m.sender?.let { Profiles.saw(it, nameStyle(m, it).hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT), m.line?.rank) }
         autoTranslate(m)
         while (all.size > KEPT) all.removeFirst()
         if (Parley.active()) ChatHistory.add(m)
     }
+
+    /** What is typed in the chat's input. */
+    fun draft(): String = input?.value ?: ""
+
+    /** Whether [m] is a muted player's, not yours. */
+    private fun mutedMsg(m: Msg): Boolean {
+        val sender = m.sender ?: return false
+        return DmTabs.isMuted(sender) && !sender.equals(Minecraft.getInstance().user.name, ignoreCase = true)
+    }
+
+    /** Muted players' messages clicked to be seen. */
+    private val revealed = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Msg, Boolean>())
 
     /** The history deleted: lines from before this session gone from the chat too. */
     fun clearHistory() {
@@ -161,7 +178,7 @@ object ChatApp {
 
     // ---- search: a box of its own in the pane's header
 
-    private var search: EditBox? = null
+    private var search: FlatField? = null
     private var input: EditBox? = null
 
     /** The box that has the keys instead of the input: the search, or the members list's find box. */
@@ -178,10 +195,9 @@ object ChatApp {
     @JvmStatic
     fun opened(input: EditBox) {
         this.input = input
-        val box = EditBox(Minecraft.getInstance().font, 0, 0, 80, 9, Component.literal("Search"))
-        box.setBordered(false)
+        val box = FlatField(Minecraft.getInstance().font, 0, 0, SEARCH_W, 12, "Search")
+        box.clearable = true
         box.setMaxLength(100)
-        box.setHint(Component.literal("Search").withStyle(ChatFormatting.DARK_GRAY))
         box.setResponder { scroll = 0 }
         search = box
         focusedBox = null
@@ -252,9 +268,34 @@ object ChatApp {
 
     /** A message laid out: whether it opens a group under its sender's header, and its wrapped lines. */
     /** A message laid out; [divider] for the first of a session, a line with when it began above it. */
-    private class Block(val msg: Msg, val header: Boolean, val lines: List<FormattedCharSequence>, val divider: Boolean = false) {
+    private class Block(
+        val msg: Msg,
+        val header: Boolean,
+        val lines: List<FormattedCharSequence>,
+        val divider: Boolean = false,
+        /** The sender as shown: your nick for them, or their name. */
+        val name: String? = null,
+        /** A muted player's, its text not shown until clicked. */
+        val obscured: Boolean = false,
+    ) {
         val top = if (divider) DIVIDER_H else 0
         val height = top + (if (header) GROUP_GAP + 12 else 0) + lines.size * LINE + 1
+
+        /** Its parts as text: the name if it shows (0), then each line (1 on). */
+        val parts: List<String> by lazy { listOf(if (header) name ?: "" else "") + lines.map(::plainOf) }
+    }
+
+    /** A muted player's message, until clicked. */
+    private val MUTED_LINE: Component = Component.literal("Muted message · click to show").withStyle(Style.EMPTY.withColor(Theme.FAINT and 0xFFFFFF).withItalic(true))
+
+    /** A drawn line's text. */
+    private fun plainOf(seq: FormattedCharSequence): String {
+        val b = StringBuilder()
+        seq.accept { _, _, cp ->
+            b.appendCodePoint(cp)
+            true
+        }
+        return b.toString()
     }
 
     private const val DIVIDER_H = 16
@@ -279,7 +320,10 @@ object ChatApp {
     }
 
     /** A line as last drawn, to find what the mouse is on. */
-    private class Drawn(val msg: Msg, val seq: FormattedCharSequence, val x: Int, val y: Int)
+    private class Drawn(val msg: Msg, val seq: FormattedCharSequence, val x: Int, val y: Int, val part: Int, val text: String)
+
+    /** Faces and names drawn, which open the player's card: in the laid-out coordinates. */
+    private val nameHits = Hits()
 
     private val drawn = ArrayList<Drawn>()
 
@@ -316,9 +360,14 @@ object ChatApp {
 
     private fun blocks(font: Font, width: Int): List<Block> {
         val tab = DmTabs.selected()
-        val key = listOf(tab, all.size, all.lastOrNull(), tab?.messages()?.lastOrNull(), DmTabs.pendingVersion, query, width, searching, Translate.version, translatedVersion)
+        val key = listOf(
+            tab, all.size, all.lastOrNull(), tab?.messages()?.lastOrNull(), DmTabs.pendingVersion, query, width, searching,
+            Translate.version, translatedVersion, Parley.config.muted.hashCode(), Parley.config.muteMode, revealed.size,
+        )
         if (key == cacheKey) return cache
-        val msgs = channel().filter { !searching || matches(it, query) }.takeLast(400)
+        // a muted player's messages: kept, and hidden if the settings say so
+        val hide = Parley.config.muteMode == ParleyConfig.MuteMode.HIDE
+        val msgs = channel().filter { (!searching || matches(it, query)) && !(hide && mutedMsg(it)) }.takeLast(400)
         val out = ArrayList<Block>(msgs.size)
         var prev: Msg? = null
         for ((m, times) in repeats(msgs)) {
@@ -326,10 +375,12 @@ object ChatApp {
             val divider = !searching && newSession(prev, m)
             val grouped = sender != null && prev != null && prev.sender.equals(sender, ignoreCase = true) &&
                 m.at - prev.at < GROUP_MS && !searching && !divider
-            val body = times(if (sender != null) body(m) else m.component, times)
+            val obscured = mutedMsg(m) && m !in revealed
+            val body = if (obscured) MUTED_LINE else times(if (sender != null) body(m) else m.component, times)
             val lines = font.split(body, width - INDENT - 6).toMutableList()
-            if (shownTranslated(m)) lines += font.split(translation(m), width - INDENT - 6)
-            out += Block(m, sender != null && !grouped, lines, divider)
+            if (shownTranslated(m) && !obscured) lines += font.split(translation(m), width - INDENT - 6)
+            val label = sender?.let { if (it.equals(Minecraft.getInstance().user.name, ignoreCase = true)) it else DmTabs.nick(it) ?: it }
+            out += Block(m, sender != null && !grouped, lines, divider, label, obscured)
             prev = m
         }
         cache = out
@@ -481,6 +532,7 @@ object ChatApp {
     fun render(g: GuiGraphics, font: Font, width: Int, height: Int, mx: Int, my: Int) {
         drawn.clear()
         areas.clear()
+        nameHits.clear()
         if (!focused()) return
         val tab = DmTabs.selected()
         if (tab !== lastTab) {
@@ -496,7 +548,7 @@ object ChatApp {
         // the pane, and the input's field at its bottom, under the input the chat draws next
         g.fill(x0, 0, x1, height, ChatFrame.background())
         g.fill(x0 + 6, height - 19, x1 - 6, height - 3, Theme.FIELD)
-        g.fill(x0 + 6, height - 4, x1 - 6, height - 3, Theme.ACCENT)
+        g.fill(x0 + 6, height - 4, x1 - 6, height - 3, ChatFrame.color())
         header(g, font, x0, x1, tab, mx, my)
 
         // the messages at the text size: the pane's bottom left stays, the rest laid out as if it were bigger or smaller
@@ -532,13 +584,16 @@ object ChatApp {
                 ly += GROUP_GAP
                 val sender = m.sender!!
                 Slots.face(g, sender, x0 + 6, ly + 1, FACE)
-                val label = if (sender.equals(me, ignoreCase = true)) sender else DmTabs.nick(sender) ?: sender
+                val label = b.name ?: sender
                 var nx = x0 + INDENT
-                // the name keeps the hover and click the server gave it, which the body drops with its prefix
+                // the name keeps the hover the server gave it, which the body drops with its prefix; a click opens their card
                 val name = Component.empty().withStyle(nameStyle(m, sender)).append(NameColors.text(sender, label, m.component))
                 val nameSeq = name.visualOrderText
+                highlight(g, font, m, 0, label, nx, ly + 1)
                 g.drawString(font, nameSeq, nx, ly + 1, Theme.TEXT, false)
-                drawn += Drawn(m, nameSeq, nx, ly + 1)
+                drawn += Drawn(m, nameSeq, nx, ly + 1, 0, label)
+                nameHits.add(x0 + 6, ly + 1, FACE, FACE) { UserCards.open(sender) }
+                nameHits.add(nx, ly, font.width(label), 10) { UserCards.open(sender) }
                 nx += font.width(label) + 4
                 Vibes.get(sender)?.let { v ->
                     g.drawString(font, v.mark, nx, ly + 1, v.color, false)
@@ -559,14 +614,15 @@ object ChatApp {
             }
             areas += Area(m, y + (if (b.header) GROUP_GAP else 0), y + b.height - b.top)
             val hoveredBlock = lmx in x0 until right && lmy >= y && lmy < y + b.height - b.top
-            if (m in selected) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height - b.top, Theme.alpha(Theme.ACCENT, 0x40))
             if (hoveredBlock && !PopupMenu.isOpen()) g.fill(x0, y + (if (b.header) GROUP_GAP else 0), right, y + b.height - b.top, Theme.HOVER)
             if (hoveredBlock && !b.header && m.sender != null) {
                 Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), x0 + 4f, ly + 2f, Theme.FAINT, 0.6f, false)
             }
-            for (seq in b.lines) {
+            for ((i, seq) in b.lines.withIndex()) {
+                val text = b.parts[i + 1]
+                highlight(g, font, m, i + 1, text, x0 + INDENT, ly)
                 g.drawString(font, seq, x0 + INDENT, ly, Theme.TEXT, false)
-                drawn += Drawn(m, seq, x0 + INDENT, ly)
+                drawn += Drawn(m, seq, x0 + INDENT, ly, i + 1, text)
                 ly += LINE
             }
         }
@@ -577,14 +633,7 @@ object ChatApp {
         }
         g.disableScissor()
         prompts(g, font, x0, x1, mx, my)
-        drag(my, bottom)
-        if (selected.size > 1) {
-            val text = "${selected.size} selected · Ctrl+C copies · right-click for more"
-            val w = font.width(text) + 8
-            val bx = x0 + 6
-            g.fill(bx, bottom - 14, bx + w, bottom - 2, Theme.RAISED)
-            g.drawString(font, text, bx + 4, bottom - 12, Theme.TEXT, false)
-        }
+        drag(font, mx, my, bottom)
         // scrolled up: the way back down
         if (scroll > 0) {
             val text = "▼ Newer messages"
@@ -598,9 +647,8 @@ object ChatApp {
     }
 
     /** A prompt's button where it was drawn this frame, to click. */
-    private class PromptButton(val prompt: Prompts.Prompt, val action: Prompts.Action, val x0: Int, val y0: Int, val x1: Int, val y1: Int)
-
-    private val promptButtons = ArrayList<PromptButton>()
+    /** The prompts' buttons, as drawn this frame. */
+    private val promptButtons = Hits()
 
     /**
      * What waits for an answer (see [Prompts]), as banners over the top of the messages: a face, what it is and
@@ -614,7 +662,7 @@ object ChatApp {
             val bx1 = x1 - 6
             g.pose().pushPose()
             g.pose().translate(0f, 0f, 150f)
-            g.fill(bx0, y, bx1, y + PROMPT_H, Theme.RAISED)
+            g.fill(bx0, y, bx1, y + PROMPT_H, Theme.CARD)
             g.fill(bx0, y, bx0 + 2, y + PROMPT_H, p.color)
             var tx = bx0 + 7
             if (p.face != null) {
@@ -624,14 +672,10 @@ object ChatApp {
             // the buttons, right to left
             var right = bx1 - 5
             for (a in p.actions.asReversed()) {
-                val w = font.width(a.label) + 12
-                val b = PromptButton(p, a, right - w, y + 6, right, y + PROMPT_H - 6)
-                val hover = mx >= b.x0 && mx < b.x1 && my >= b.y0 && my < b.y1 && !PopupMenu.isOpen()
-                g.fill(b.x0, b.y0, b.x1, b.y1, if (a.primary) Theme.ACCENT else Theme.CARD)
-                if (hover) g.fill(b.x0, b.y0, b.x1, b.y1, Theme.HOVER)
-                g.drawString(font, a.label, b.x0 + 6, b.y0 + (b.y1 - b.y0 - 8) / 2, Theme.TEXT, false)
-                promptButtons += b
-                right -= w + 4
+                val w = font.width(a.label) + 14
+                right -= w
+                promptButtons.button(g, font, a.label, right, y + 6, mx, my, a.primary, w) { Prompts.answer(p, a) }
+                right -= 4
             }
             val room = right - tx - 6
             g.drawString(font, Theme.fit(font, p.title, room), tx, y + 4, p.color, false)
@@ -661,15 +705,10 @@ object ChatApp {
         }
         val box = search ?: return
         val (sx0, sy0, sx1, sy1) = searchBox(x1)
-        g.fill(sx0, sy0, sx1, sy1, Theme.FIELD)
-        if (searchFocused) g.fill(sx0, sy1 - 1, sx1, sy1, Theme.ACCENT)
-        box.x = sx0 + 4
-        box.y = sy0 + 2
-        box.width = sx1 - sx0 - 16
+        box.place(sx0, sy0, sx1 - sx0, sy1 - sy0)
         box.render(g, mx, my, 0f)
-        // a cross clears it; empty, the shortcut
+        // what it found; empty, the shortcut
         if (box.value.isNotEmpty()) {
-            g.drawString(font, "✕", sx1 - 9, sy0 + 2, Theme.MUTED, false)
             val label = "${cache.size} found"
             g.drawString(font, label, sx0 - 6 - font.width(label), 5, Theme.TIME, false)
         } else if (!searchFocused) {
@@ -733,74 +772,82 @@ object ChatApp {
         Translate.request(text, auto = true, speaker = sender)
     }
 
+    /**
+     * A message's right-click menu, short as Discord's: their card, a DM, one Copy (what is selected, else the
+     * message), translate; the rest in Hide and Sort, menus of their own.
+     */
     private fun items(screen: ChatScreen, m: Msg): List<PopupMenu.Item> {
         val mc = Minecraft.getInstance()
         val out = ArrayList<PopupMenu.Item>()
         val sender = m.sender
         val other = sender != null && !sender.equals(mc.user.name, ignoreCase = true)
+        // what is selected, when this message is in it
+        val selectedHere = selectedMsgs().any { it === m }
+        val many = if (selectedHere) selectedMsgs() else listOf(m)
+        if (sender != null) out += PopupMenu.Item("Profile", "☺") { UserCards.open(sender) }
         if (other) {
+            out += PlayerMenu.dm(sender)
             out += PopupMenu.Item("Mention", "@") {
                 input?.insertText("$sender ")
                 focusSearch(false)
             }
-            out += PlayerMenu.dm(sender)
-        }
-        out += PopupMenu.Item("Copy text", "⎘") { mc.keyboardHandler.clipboard = plain(m) }
-        if (sender != null) {
-            out += PopupMenu.Item("Copy whole line", "⎘") { mc.keyboardHandler.clipboard = m.text }
-            out += PlayerMenu.copyName(sender)
-        }
-        out += if (shownTranslated(m)) {
-            PopupMenu.Item("Show original", "↶") {
-                translated[m] = false
-                translatedVersion++
-            }
-        } else {
-            PopupMenu.Item("Translate", "文") {
-                translated[m] = true
-                translatedVersion++
-                Translate.request(plain(m))
-            }
-        }
-        if (other) {
-            out += PopupMenu.separator()
-            out += PlayerMenu.nickname(sender)
-            out += PlayerMenu.note(sender)
-            out += PlayerMenu.favorite(sender)
-            out += PlayerMenu.vibes(sender)
-            out += PlayerMenu.mute(sender)
-            out += PlayerMenu.extras(sender)
-            PlayerMenu.ignore(sender)?.let { out += it }
         }
         out += PopupMenu.separator()
+        out += PopupMenu.Item("Copy", "⎘") {
+            mc.keyboardHandler.clipboard = if (selectedHere) selectionText() else plain(m)
+        }
+        if (m !in revealed || !mutedMsg(m)) {
+            out += if (shownTranslated(m)) {
+                PopupMenu.Item("Show original", "↶") {
+                    translated[m] = false
+                    translatedVersion++
+                }
+            } else {
+                PopupMenu.Item("Translate", "文") {
+                    translated[m] = true
+                    translatedVersion++
+                    Translate.request(plain(m))
+                }
+            }
+        }
+        if (mutedMsg(m) && m in revealed) out += PopupMenu.Item("Obscure again", "◌") { revealed -= m }
+        if (other) {
+            out += PopupMenu.Item(if (DmTabs.isMuted(sender)) "Unmute" else "Mute", "♪", danger = !DmTabs.isMuted(sender)) { DmTabs.toggleMute(sender) }
+        }
+
+        // where it goes: the server's or a player's, spam or not
+        val sort = ArrayList<PopupMenu.Item>()
+        val line = m.line
+        if (line != null && ServerSenders.markedByHand(line)) {
+            sort += PopupMenu.Item("Not a server message", "⚙") { ServerSenders.unmark(line) }
+        } else if (line != null && m.player && !line.username.equals(mc.user.name, ignoreCase = true)) {
+            sort += PopupMenu.Item("Server message", "⚙") { ServerSenders.mark(line) }
+        }
+        if (!m.dm && Ads.markable(m.text)) {
+            sort += if (Ads.isAd(m.text)) PopupMenu.Item("Not spam", "✔") { Ads.unmark(m.text) } else PopupMenu.Item("Spam", "⚠") { Ads.mark(m.text) }
+        }
         if (!m.player && !m.dm) {
-            // which lines like it: chosen and checked on the filter screen; hidden from the chat, not gone
-            out += PopupMenu.Item("Show in action bar…", "▭") {
+            sort += PopupMenu.Item("In the action bar…", "▭") {
                 mc.setScreen(FilterScreen(screen, GuiMessage(0, m.component, null, m.tag), actionBar = true))
             }
         }
-        val line = m.line
-        if (line != null && ServerSenders.markedByHand(line)) {
-            out += PopupMenu.Item("Not a server message", "⚙") { ServerSenders.unmark(line) }
-        } else if (line != null && m.player && !line.username.equals(mc.user.name, ignoreCase = true)) {
-            out += PopupMenu.Item("Mark as server message", "⚙") { ServerSenders.mark(line) }
-        }
-        if (!m.dm && Ads.markable(m.text)) {
-            out += if (Ads.isAd(m.text)) {
-                PopupMenu.Item("Not spam", "✔") { Ads.unmark(m.text) }
-            } else {
-                PopupMenu.Item("Mark as spam", "⚠", danger = true) { Ads.mark(m.text) }
-            }
-        }
-        out += PopupMenu.Item("Hide this exact message", "⊘", danger = true) {
-            Ask.confirm("Hide this message?", Theme.fit(mc.font, m.text, 300), "Hide") {
-                hideExact(m)
+
+        // hidden: from view only, kept in the history
+        val hide = ArrayList<PopupMenu.Item>()
+        val n = many.distinctBy { it.text }.size
+        hide += PopupMenu.Item(if (n > 1) "These $n exact messages" else "This exact message", "⊘") {
+            Ask.confirm(if (n > 1) "Hide $n messages?" else "Hide this message?", if (n > 1) "These exact lines, now and from then on" else Theme.fit(mc.font, m.text, 300), "Hide") {
+                many.distinctBy { it.text }.forEach { hideExact(it) }
+                clearSelection()
                 cacheKey = emptyList()
             }
         }
-        out += PopupMenu.Item("Hide messages like this…", "⊘", danger = true) {
+        hide += PopupMenu.Item("Messages like this…", "⊘") {
             mc.setScreen(FilterScreen(screen, GuiMessage(0, m.component, null, m.tag)))
         }
+        out += PopupMenu.separator()
+        PopupMenu.sub("Sort as", "⚙", sort)?.let { out += it }
+        PopupMenu.sub("Hide", "⊘", hide, danger = true)?.let { out += it }
         return out
     }
 
@@ -824,17 +871,12 @@ object ChatApp {
         val height = ChatFrame.h
         val (sx0, sy0, sx1, sy1) = searchBox(right(width))
         if (mx >= sx0 && mx < sx1 && my >= sy0 && my < sy1) {
-            // the cross clears; anywhere else in the box, it takes the keys
-            if (mx >= sx1 - 11 && search?.value?.isNotEmpty() == true) search?.value = ""
             focusSearch(true)
             search?.mouseClicked(mx, my, button)
             return true
         }
         if (focusedBox != null) focusBox(null)
-        promptButtons.firstOrNull { mx >= it.x0 && mx < it.x1 && my >= it.y0 && my < it.y1 }?.let {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) Prompts.answer(it.prompt, it.action)
-            return true
-        }
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && promptButtons.click(mx, my)) return true
         if (mx < left() || mx >= right(width) || my >= bottom(height)) return false
         if (scroll > 0 && my >= bottom(height) - 14 && mx >= right(width) - 110) {
             scroll = 0
@@ -842,14 +884,14 @@ object ChatApp {
         }
         when (button) {
             GLFW.GLFW_MOUSE_BUTTON_LEFT -> {
-                // a link first; anywhere else, the start of a selection
+                // a face or name: their card; a link; anywhere else, the start of a selection
+                if (nameHits.click(sx(mx), sy(my))) return true
                 val style = styleAt(mc.font, mx, my)
-                if (style == null || !(screen as Screen).handleComponentClicked(style)) press(msgAt(my))
+                if (style == null || !(screen as Screen).handleComponentClicked(style)) press(mc.font, mx, my)
             }
             GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> msgAt(my)?.let { mc.setScreen(FilterScreen(screen, GuiMessage(0, it.component, null, it.tag))) }
             GLFW.GLFW_MOUSE_BUTTON_RIGHT -> msgAt(my)?.let {
-                val many = selected.size > 1 && it in selected
-                PopupMenu.open(if (many) "${selected.size} messages" else null, if (many) selectionItems() else items(screen, it), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y) {
+                PopupMenu.open(null, items(screen, it), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y) {
                     // what it changed shows at once
                     cacheKey = emptyList()
                     mc.gui.chat.rescaleChat()
@@ -859,79 +901,106 @@ object ChatApp {
         return true
     }
 
-    // ---- selecting messages: drag over them, Shift+click to extend, double-click a server line for the lines it came with
+    // ---- selecting text: drag over it, names too, across messages; Shift+click extends, double-click takes a message
 
-    private val selected: MutableSet<Msg> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
-    private var anchor: Msg? = null
+    /** A place in the text: a message, its part (0 its name, 1 on its lines), a character. */
+    private data class Pos(val msg: Msg, val part: Int, val char: Int)
+
+    private var selFrom: Pos? = null
+    private var selTo: Pos? = null
     private var dragging = false
     private var lastPress: Msg? = null
     private var lastPressAt = 0L
 
-    /** Lines the server sent together come within a tick or two of each other. */
-    private const val BURST_MS = 120L
     private const val DOUBLE_CLICK_MS = 350L
 
     private fun clearSelection() {
-        selected.clear()
-        anchor = null
+        selFrom = null
+        selTo = null
         dragging = false
     }
 
     /** The shown messages, oldest first. */
     private fun shown(): List<Msg> = cache.map { it.msg }
 
-    private fun press(m: Msg?) {
+    private fun order(p: Pos): Long {
+        val i = cache.indexOfFirst { it.msg === p.msg }
+        return (i.toLong() shl 32) or (p.part.toLong() shl 20) or p.char.toLong()
+    }
+
+    /** The selection, first place first; null for none. */
+    private fun selection(): Pair<Pos, Pos>? {
+        val a = selFrom ?: return null
+        val b = selTo ?: return null
+        if (a == b) return null
+        return if (order(a) <= order(b)) a to b else b to a
+    }
+
+    /** Which characters of a message's part are selected, if any. */
+    private fun selectedRange(m: Msg, part: Int, length: Int): IntRange? {
+        val (a, b) = selection() ?: return null
+        val at = order(Pos(m, part, 0))
+        val start = if (order(a) <= at) 0 else if (a.msg === m && a.part == part) a.char else return null
+        val end = if (order(b) >= order(Pos(m, part, length))) length else if (b.msg === m && b.part == part) b.char else return null
+        return if (end > start) start until end else null
+    }
+
+    /** Under a part's text where it is selected: the selection's color. */
+    private fun highlight(g: GuiGraphics, font: Font, m: Msg, part: Int, text: String, x: Int, y: Int) {
+        val r = selectedRange(m, part, text.length) ?: return
+        val x0 = x + font.width(text.substring(0, r.first))
+        val x1 = x + font.width(text.substring(0, r.last + 1))
+        g.fill(x0, y - 1, x1, y + 9, Theme.alpha(Theme.ACCENT, 0x70))
+    }
+
+    /** The place in the text at the mouse; with [nearest], the closest line's when between lines. */
+    private fun posAt(font: Font, mx: Double, my: Double, nearest: Boolean): Pos? {
+        val x = sx(mx)
+        val y = sy(my)
+        val d = drawn.firstOrNull { y >= it.y - 1 && y < it.y + LINE - 1 && (nearest || x >= it.x - 2) }
+            ?: if (nearest) drawn.minByOrNull { kotlin.math.abs(it.y + 4 - y) } else null
+        d ?: return null
+        val dx = x - d.x
+        var char = 0
+        while (char < d.text.length && font.width(d.text.substring(0, char + 1)) - font.width(d.text[char].toString()) / 2.0 < dx) char++
+        return Pos(d.msg, d.part, char)
+    }
+
+    private fun press(font: Font, mx: Double, my: Double) {
         val now = System.currentTimeMillis()
+        val at = posAt(font, mx, my, nearest = false)
+        val m = at?.msg ?: msgAt(my)
         if (m == null) {
             clearSelection()
+            return
+        }
+        // a muted message: a click shows it
+        if (mutedMsg(m) && m !in revealed) {
+            revealed += m
             return
         }
         val double = m === lastPress && now - lastPressAt < DOUBLE_CLICK_MS
         lastPress = m
         lastPressAt = now
-        val from = anchor
         when {
             double -> {
-                burst(m)
+                // the whole message, its name and all
+                val parts = cache.firstOrNull { it.msg === m }?.parts ?: return
+                selFrom = Pos(m, if (parts[0].isEmpty()) 1 else 0, 0)
+                selTo = Pos(m, parts.lastIndex, parts.last().length)
                 dragging = false
             }
-            Screen.hasShiftDown() && from != null -> range(from, m)
+            Screen.hasShiftDown() && selFrom != null && at != null -> selTo = at
             else -> {
-                selected.clear()
-                anchor = m
-                dragging = true
+                selFrom = at
+                selTo = at
+                dragging = at != null
             }
         }
     }
 
-    private fun range(from: Msg, to: Msg) {
-        val list = shown()
-        val a = list.indexOf(from)
-        val b = list.indexOf(to)
-        selected.clear()
-        if (a < 0 || b < 0) return
-        for (i in minOf(a, b)..maxOf(a, b)) selected += list[i]
-    }
-
-    /** The server's lines around [m] that came with it, as one block. */
-    private fun burst(m: Msg) {
-        val list = shown()
-        val i = list.indexOf(m)
-        if (i < 0) return
-        fun server(x: Msg) = x.sender == null && !x.dm
-        var a = i
-        var b = i
-        if (server(m)) {
-            while (a > 0 && server(list[a - 1]) && list[a].at - list[a - 1].at <= BURST_MS) a--
-            while (b < list.lastIndex && server(list[b + 1]) && list[b + 1].at - list[b].at <= BURST_MS) b++
-        }
-        selected.clear()
-        for (k in a..b) selected += list[k]
-        anchor = m
-    }
-
-    /** While the button is held: the selection to the message under the mouse, scrolling at the pane's edges. */
-    private fun drag(my: Int, bottom: Int) {
+    /** While the button is held: the selection to the text under the mouse, scrolling at the pane's edges. */
+    private fun drag(font: Font, mx: Int, my: Int, bottom: Int) {
         if (!dragging) return
         val window = Minecraft.getInstance().window.window
         if (GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) {
@@ -940,42 +1009,42 @@ object ChatApp {
         }
         if (my < HEADER + 8) scroll = (scroll + 3).coerceIn(0, maxScroll)
         if (my > bottom - 8) scroll = (scroll - 3).coerceIn(0, maxScroll)
-        val from = anchor ?: return
-        val at = msgAt(my.coerceIn(HEADER, bottom - 1).toDouble()) ?: return
-        if (at === from && selected.isEmpty()) return
-        range(from, at)
+        posAt(font, mx.toDouble(), my.coerceIn(HEADER, bottom - 1).toDouble(), nearest = true)?.let { selTo = it }
     }
 
-    /** The selection as text, oldest first, a line each. */
-    private fun selectionText(plainOnly: Boolean): String =
-        shown().filter { it in selected }.joinToString("\n") { if (plainOnly) plain(it) else it.text }
+    /** The messages the selection is in, oldest first. */
+    private fun selectedMsgs(): List<Msg> {
+        val (a, b) = selection() ?: return emptyList()
+        val i = cache.indexOfFirst { it.msg === a.msg }
+        val j = cache.indexOfFirst { it.msg === b.msg }
+        if (i < 0 || j < 0) return emptyList()
+        return cache.subList(i, j + 1).map { it.msg }
+    }
 
-    /** Ctrl+C with messages selected and nothing selected in the input: they are copied. */
+    /** The selected text: "Name: text" for a message whose name is in it, a line each; wrapped lines joined. */
+    private fun selectionText(): String {
+        val out = ArrayList<String>()
+        for (block in cache) {
+            val parts = block.parts
+            val name = selectedRange(block.msg, 0, parts[0].length)?.let { parts[0].substring(it.first, it.last + 1) }
+            val body = (1..parts.lastIndex).mapNotNull { p -> selectedRange(block.msg, p, parts[p].length)?.let { parts[p].substring(it.first, it.last + 1) } }
+                .joinToString(" ").replace(Regex(" {2,}"), " ")
+            when {
+                name != null && body.isNotEmpty() -> out += "$name: $body"
+                name != null -> out += name
+                body.isNotEmpty() -> out += body
+            }
+        }
+        return out.joinToString("\n")
+    }
+
+    /** Ctrl+C with text selected and nothing selected in the input: it is copied. */
     @JvmStatic
     fun copyKey(key: Int, mods: Int, input: EditBox): Boolean {
-        if (!focused() || selected.isEmpty() || key != GLFW.GLFW_KEY_C || mods and GLFW.GLFW_MOD_CONTROL == 0) return false
+        if (!focused() || selection() == null || key != GLFW.GLFW_KEY_C || mods and GLFW.GLFW_MOD_CONTROL == 0) return false
         if (input.highlighted.isNotEmpty()) return false
-        Minecraft.getInstance().keyboardHandler.clipboard = selectionText(false)
+        Minecraft.getInstance().keyboardHandler.clipboard = selectionText()
         return true
-    }
-
-    private fun selectionItems(): List<PopupMenu.Item> {
-        val mc = Minecraft.getInstance()
-        val n = selected.size
-        val msgs = shown().filter { it in selected }
-        return listOf(
-            PopupMenu.Item("Copy $n messages", "⎘") { mc.keyboardHandler.clipboard = selectionText(false) },
-            PopupMenu.Item("Copy text only", "⎘") { mc.keyboardHandler.clipboard = selectionText(true) },
-            PopupMenu.separator(),
-            PopupMenu.Item("Clear selection", "✘") { clearSelection() },
-            PopupMenu.Item("Hide these $n exact messages", "⊘", danger = true) {
-                Ask.confirm("Hide $n messages?", "These exact lines, now and from then on", "Hide") {
-                    msgs.distinctBy { it.text }.forEach { hideExact(it) }
-                    clearSelection()
-                    cacheKey = emptyList()
-                }
-            },
-        )
     }
 
     @JvmStatic
@@ -1026,6 +1095,8 @@ object ChatApp {
             .takeWhile { now - it.at < shownMs }
             // what Global and Server show: the server's lines are what you just did, while playing
             .filter { it.dm || !ActionBarLines.matches(it.text) }
+            // muted players: not while playing
+            .filter { !mutedMsg(it) }
             .filter {
                 // DMs too, as lines like the rest: "[Bob -> me] hi" with Bob's face
                 (it.dm && Parley.config.dmOverlay) ||
