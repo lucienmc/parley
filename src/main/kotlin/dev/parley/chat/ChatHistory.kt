@@ -1,13 +1,8 @@
 package dev.parley.chat
 
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
-import dev.parley.Parley
 import dev.parley.ui.ChatApp
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.network.chat.Component
-import java.nio.file.Files
-import java.nio.file.Path
 
 /**
  * The chat app's lines, kept between sessions per account in [History]'s file, all of them (or as many days as
@@ -60,21 +55,5 @@ object ChatHistory {
                 ChatApp.Msg(c, null, r.time, r.reply, r.session)
             },
         )
-    }
-
-    private class Saved(val json: String = "", val at: Long = 0, val reply: Boolean = false, val session: Long = 0)
-
-    /** chat.json, where the latest lines were kept before: read into the file once, then gone. On the file's thread. */
-    internal fun importOld(dir: Path, store: HistoryStore) {
-        val file = dir.resolve("chat.json")
-        if (!Files.exists(file)) return
-        try {
-            val saved: List<Saved> = Gson().fromJson(Files.readString(file), object : TypeToken<List<Saved>>() {}.type) ?: emptyList()
-            store.addChat(saved.map { HistoryStore.ChatRow(it.at, it.session, it.reply, it.json) })
-            Files.delete(file)
-            Parley.LOG.info("Chat history: {} lines from chat.json taken in", saved.size)
-        } catch (e: Exception) {
-            Parley.LOG.warn("Could not take in chat.json: {}", e.toString())
-        }
     }
 }

@@ -7,7 +7,7 @@ import java.util.concurrent.Executors
 /**
  * Keeps the chat and the DM tabs across sessions: each account's in parley/<uuid>/history.db (see [HistoryStore]).
  * The file is used on a thread of its own, in the order things are asked, so that the game never waits on it;
- * answers come back on the game's. Takes over what was kept before: dms.db (renamed), chat.json (read in).
+ * answers come back on the game's.
  */
 object History {
     private val IO = Executors.newSingleThreadExecutor { r -> Thread(r, "parley-dms").apply { isDaemon = true } }
@@ -26,16 +26,13 @@ object History {
         if (uuid == null || uuid == account) return
         account = uuid
         DmTabs.reset()
-        val dir = Parley.accountDir()
-        val file = dir.resolve(FILE)
+        val file = Parley.accountDir().resolve(FILE)
         val keepDays = Parley.config.chatKeepDays
         IO.execute {
             try {
                 store?.close()
                 store = null
-                takeOver(dir)
                 store = HistoryStore(file).also { s ->
-                    ChatHistory.importOld(dir, s)
                     if (keepDays > 0) s.forget(System.currentTimeMillis() - keepDays * 86_400_000L, dms = false)
                 }
             } catch (e: Exception) {
@@ -44,16 +41,6 @@ object History {
         }
         use(HistoryStore::openTabs, DmTabs::restore)
         ChatHistory.restore()
-    }
-
-    /** dms.db, as the file was named when it only kept DMs: history.db now. */
-    private fun takeOver(dir: java.nio.file.Path) {
-        val old = dir.resolve("dms.db")
-        if (!java.nio.file.Files.exists(old) || java.nio.file.Files.exists(dir.resolve(FILE))) return
-        for (end in listOf("", "-wal", "-shm")) {
-            val f = dir.resolve("dms.db$end")
-            if (java.nio.file.Files.exists(f)) java.nio.file.Files.move(f, dir.resolve(FILE + end))
-        }
     }
 
     /** The game closing: what was asked written before it does. */

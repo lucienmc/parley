@@ -8,7 +8,7 @@ import java.nio.file.Path
 class HistoryStoreTest {
     @Test
     fun keepsConversationsAndOpenTabs(@TempDir dir: Path) {
-        val file = dir.resolve("dms.db")
+        val file = dir.resolve("history.db")
         HistoryStore(file).use { store ->
             for (i in 1..5) store.add("Lexi", i.toLong(), """{"text":"$i"}""")
             store.add("bob", 9, """{"text":"hi"}""")

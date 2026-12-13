@@ -41,16 +41,12 @@ object Parley : ClientModInitializer {
 
     private val loader get() = FabricLoader.getInstance()
 
-    /** Loaded on first use, so that a mod taking it over is read before that mod rewrites its own config. */
-    val config: ParleyConfig by lazy {
-        ParleyConfig.load(loader.configDir.resolve("parley.json"), loader.configDir.resolve("skynet.json"))
-    }
+    val config: ParleyConfig by lazy { ParleyConfig.load(loader.configDir.resolve("parley.json")) }
 
     /** The game folder's parley/: what is kept across accounts. Per account, see [accountDir]. */
     val dataRoot: Path by lazy {
         val root = loader.gameDir.resolve("parley")
         Files.createDirectories(root)
-        takeOver(loader.gameDir.resolve("skynet"), root)
         root
     }
 
@@ -174,33 +170,4 @@ object Parley : ClientModInitializer {
 
     /** Parses with the server's profile; another mod's own lines are no one's. */
     fun parse(text: String): ChatLine? = if (isOwnLine(text)) null else profile().parse(text)
-
-    /** What Skynet kept before Parley was a mod of its own: copied over once, the originals left. */
-    private fun takeOver(from: Path, to: Path) {
-        if (!Files.isDirectory(from)) return
-        runCatching {
-            for (name in listOf("ads.json", "players.json")) {
-                val src = from.resolve(name)
-                val dst = to.resolve(name)
-                if (Files.exists(src) && !Files.exists(dst)) Files.copy(src, dst)
-            }
-            Files.list(from).use { dirs ->
-                for (dir in dirs) {
-                    if (!Files.isDirectory(dir) || !UUID.matches(dir.fileName.toString())) continue
-                    Files.list(dir).use { files ->
-                        for (f in files) {
-                            val name = f.fileName.toString()
-                            if (!(name.startsWith("dms.db") || name.startsWith("chat"))) continue
-                            val dst = to.resolve(dir.fileName.toString()).resolve(name)
-                            if (Files.exists(dst)) continue
-                            Files.createDirectories(dst.parent)
-                            Files.copy(f, dst)
-                        }
-                    }
-                }
-            }
-        }.onFailure { LOG.warn("Could not take over Skynet's chat data: {}", it.toString()) }
-    }
-
-    private val UUID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 }

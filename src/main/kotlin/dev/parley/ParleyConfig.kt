@@ -1,16 +1,11 @@
 package dev.parley
 
 import com.google.gson.GsonBuilder
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
-/**
- * config/parley.json, also edited in game. The first time, taken over from Skynet's config, where these were
- * before Parley was a mod of its own; [created] then says whether there was nothing to take over.
- */
+/** config/parley.json, also edited in game; [created] when there was none yet. */
 class ParleyConfig {
     /** Whose DMs pop up as a toast, with a sound. */
     enum class DmAlerts { EVERYONE, FAVORITES, NOBODY }
@@ -216,30 +211,18 @@ class ParleyConfig {
     companion object {
         private val GSON = GsonBuilder().setPrettyPrinting().create()
 
-        fun load(path: Path, skynet: Path): ParleyConfig {
-            var created = false
-            val config = try {
-                val json: JsonObject? = when {
-                    Files.exists(path) -> JsonParser.parseString(Files.readString(path)).asJsonObject
-                    Files.exists(skynet) -> JsonParser.parseString(Files.readString(skynet)).asJsonObject
-                    else -> null
-                }
-                if (json == null) {
-                    created = true
+        fun load(path: Path): ParleyConfig {
+            val created = !Files.exists(path)
+            val config = if (created) {
+                ParleyConfig()
+            } else {
+                try {
+                    GSON.fromJson(Files.readString(path), ParleyConfig::class.java)
+                } catch (e: Exception) {
+                    Parley.LOG.error("Could not read {}, using defaults", path, e)
                     null
-                } else {
-                    // tabs no longer send typed text with /globalchat, /localchat: they switch the channel on opening
-                    json.getAsJsonArray("chatTabs")?.forEach { t ->
-                        val tab = t.asJsonObject
-                        val old = tab.remove("command")?.asString ?: return@forEach
-                        if (!tab.has("switch")) tab.addProperty("switch", if (old == "localchat") "local" else old)
-                    }
-                    GSON.fromJson(json, ParleyConfig::class.java)
-                }
-            } catch (e: Exception) {
-                Parley.LOG.error("Could not read {}, using defaults", path, e)
-                null
-            } ?: ParleyConfig()
+                } ?: ParleyConfig()
+            }
             config.path = path
             config.created = created
             config.save()
