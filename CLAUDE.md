@@ -21,8 +21,8 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
   (`SkyblockChat.kt`) adds Skynet's part (# Arena, AFK replies) and reads the server from `Parley.profile()`.
   A change to the API is a change there too.
 - `build.gradle` names its plugins without versions: they are in `settings.gradle`, used only when Parley is the root.
-- Config `config/parley.json`, data `<game dir>/parley/`. Settings in Cloth Config (optional), exposed through
-  `ParleySettings.addTo` for hubs.
+- Config `config/parley.json`, data `<game dir>/parley/`. Settings in Pane's settings kit: `ParleySettings.settings()`
+  (pages for a hub too), opened through the `Parley.settings` hook (Mod Menu, Global's right-click menu). No Cloth Config.
 
 ```sh
 ./gradlew build

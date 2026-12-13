@@ -11,6 +11,7 @@ import dev.parley.chat.DmHistory
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Players
 import dev.parley.chat.Replacements
+import dev.parley.compat.ParleySettings
 import dev.parley.server.Presets
 import dev.parley.ui.ChatApp
 import dev.parley.ui.ChatTabBar
@@ -22,6 +23,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.Screen
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.io.IOException
@@ -84,6 +86,9 @@ object Parley : ClientModInitializer {
 
     /** The settings' defaults, which reset puts back: the server presets' channels and filters. */
     fun defaults(): ParleyConfig = Presets.defaults()
+
+    /** Parley's settings screen, from Mod Menu and the chat: another mod may show them among its own (a hub). */
+    var settings: (Screen?) -> Screen = ParleySettings::create
 
     /** While true, the player list (Tab) isn't drawn: another mod shows something else on its key. */
     var hidesTabList: () -> Boolean = { false }

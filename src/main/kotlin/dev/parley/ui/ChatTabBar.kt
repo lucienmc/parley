@@ -432,7 +432,11 @@ object ChatTabBar {
             }
         }
         if (tab == null) {
-            return listOf(PopupMenu.Item("Edit Global…", "⚙") { screen?.let { mc.setScreen(ChannelScreen(it, null, global = true)) } }, serverToggle) + actionBar
+            return listOf(
+                PopupMenu.Item("Edit Global…", "⚙") { screen?.let { mc.setScreen(ChannelScreen(it, null, global = true)) } },
+                PopupMenu.Item("Parley settings…", "⚙") { mc.setScreen(Parley.settings(screen)) },
+                serverToggle,
+            ) + actionBar
         }
         if (tab === DmTabs.server) {
             val badge = PopupMenu.Item("Unread badge", "●", checked = Parley.config.serverBadge) {
