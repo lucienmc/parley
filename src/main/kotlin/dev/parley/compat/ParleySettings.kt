@@ -174,6 +174,25 @@ object ParleySettings {
                     hint = "global"
                     cleaner = { it.trim().removePrefix("/") }
                 }
+            }
+            section("Built-in channels") {
+                swatches("Global", ParleyConfig::globalColor, ChannelColors.all) {
+                    description = "Its # in the sidebar, and everyone's lines' stripe while playing"
+                    none = "Default"
+                    keywords = listOf("color", "colour")
+                }
+                swatches("Server", ParleyConfig::serverColor, ChannelColors.all) {
+                    description = "Its # in the sidebar, and the server's own lines' stripe while playing"
+                    none = "Default"
+                    keywords = listOf("color", "colour", "system")
+                }
+                swatches("Spam", ParleyConfig::spamColor, ChannelColors.all) {
+                    description = "Its # in the sidebar, and ads' stripe while playing, when they have a channel"
+                    none = "Default"
+                    keywords = listOf("color", "colour", "ads", "system")
+                }
+            }
+            section("Your channels") {
                 entries("Channels", ParleyConfig::chatTabs, { ChatTab("New channel", "", true, "", "", true, "") }, {
                     description = "Between Global and the players' tabs: the lines they show, and the channel they switch to"
                     title = { it.name }

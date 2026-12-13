@@ -995,7 +995,14 @@ object ChatApp {
             g.fill(0, y0, 2, y1, Theme.alpha(edge, (255 * fade * opacity).toInt()))
         }
         // a line's stripe: the DMs' color, its channel's (Local's, in place of its "[L] "), or the accent
-        fun channel(m: Msg) = if (m.dm) null else DmTabs.channelOf(m.text)
+        fun channel(m: Msg) = when {
+            m.dm -> null
+            else -> DmTabs.channelOf(m.text) ?: when {
+                m.line == null && Ads.channel() && Ads.isAd(m.text) -> DmTabs.ads
+                !m.player && DmTabs.serverOn() -> DmTabs.server
+                else -> null
+            }
+        }
         fun edge(m: Msg) = if (m.dm) DM_COLOR else DmTabs.color(channel(m)) ?: Theme.ACCENT
         var y = -COMPACT_PAD
         var lines = 0

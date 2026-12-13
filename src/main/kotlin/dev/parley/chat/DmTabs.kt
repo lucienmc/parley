@@ -497,9 +497,11 @@ object DmTabs {
     fun channelOf(text: String): Tab? =
         here().firstOrNull { it.regex!!.containsMatchIn(text) } ?: channelTabs().firstOrNull { val c = it.channel!!; c.shown() && c.owns(text) }
 
-    /** A channel's color, see [ChannelColors]; null for Global, Server and Spam, which have none of their own. */
+    /** A channel's color, see [ChannelColors]; null for Global, Server and Spam unless the settings give them one. */
     fun color(tab: Tab?): Int? = when {
-        tab == null -> null
+        tab == null -> ChannelColors.named(Parley.config.globalColor)
+        tab === server -> ChannelColors.named(Parley.config.serverColor)
+        tab === ads -> ChannelColors.named(Parley.config.spamColor)
         tab.channel != null -> tab.channel.color()
         tab in customs -> ChannelColors.of(tab.custom!!.color, customs.indexOf(tab))
         else -> null

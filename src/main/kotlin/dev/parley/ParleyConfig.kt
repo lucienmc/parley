@@ -126,6 +126,13 @@ class ParleyConfig {
     /** The Spam channel's unread count as a red badge; off, a dim number. */
     var spamBadge = false
 
+    /** The built-in channels' colors, by [dev.parley.ui.ChannelColors]' names; empty for their own look. */
+    var globalColor = ""
+
+    var serverColor = ""
+
+    var spamColor = ""
+
     /** The Server channel's unread count as a red badge; off, a dim number (red anyway for a teleport request). */
     var serverBadge = false
 

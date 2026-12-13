@@ -27,6 +27,9 @@ object ChannelColors {
     /** The color named, or for "" (or a name no longer known) the [index]th channel's. */
     fun of(name: String, index: Int): Int = all.firstOrNull { it.first == name }?.second ?: all[index.mod(AUTO)].second
 
+    /** The color named; null for "" or a name no longer known. */
+    fun named(name: String): Int? = all.firstOrNull { it.first == name }?.second
+
     fun label(name: String): String = if (name.isEmpty()) "Automatic" else name.replaceFirstChar { it.uppercase() }
 
     /** The one after it, back to automatic after the last. */
