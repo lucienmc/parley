@@ -11,6 +11,7 @@ import dev.parley.chat.DmHistory
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Players
 import dev.parley.chat.Replacements
+import dev.parley.server.Presets
 import dev.parley.ui.ChatApp
 import dev.parley.ui.ChatTabBar
 import dev.parley.ui.DmFeed
@@ -29,8 +30,8 @@ import java.nio.file.Path
 
 /**
  * Parley: the chat as a chat app. Tabs for DMs and channels, filters, spam, history, alerts, nicknames and notes,
- * the members list. Works on any server with vanilla's chat; a mod that knows its server's chat registers a
- * [ServerProfile], and can add [Channel]s, player menu items and listeners through this object.
+ * the members list. Works on any server with vanilla's chat; a server's own is a preset file ([Presets]), or a
+ * [ServerProfile] a mod registers. A mod can add [Channel]s, player menu items and listeners through this object.
  */
 object Parley : ClientModInitializer {
     @JvmField
@@ -60,10 +61,10 @@ object Parley : ClientModInitializer {
         profiles += profile
     }
 
-    /** The chat of the server we are on: a registered profile's, else vanilla's. */
+    /** The chat of the server we are on: a preset's ([Presets]), a registered profile's, else vanilla's. */
     fun profile(): ServerProfile {
         val address = Minecraft.getInstance().currentServer?.ip?.lowercase() ?: return VanillaProfile
-        return profiles.firstOrNull { it.matches(address) } ?: VanillaProfile
+        return Presets.all.firstOrNull { it.matches(address) } ?: profiles.firstOrNull { it.matches(address) } ?: VanillaProfile
     }
 
     /** Channels other mods add, after the config's own. */
@@ -81,8 +82,8 @@ object Parley : ClientModInitializer {
     /** Called when you send a chat message (not a command) from the chat. */
     val sentListeners = ArrayList<() -> Unit>()
 
-    /** The settings' defaults, which reset puts back: another mod knowing its server gives its own (filters, channels). */
-    var defaults: () -> ParleyConfig = ::ParleyConfig
+    /** The settings' defaults, which reset puts back: the server presets' channels and filters. */
+    fun defaults(): ParleyConfig = Presets.defaults()
 
     /** While true, the player list (Tab) isn't drawn: another mod shows something else on its key. */
     var hidesTabList: () -> Boolean = { false }
@@ -121,7 +122,18 @@ object Parley : ClientModInitializer {
     }
 
     override fun onInitializeClient() {
+        // the mods' presets are all there at this point: their jars are, whatever order mods start in
+        Presets.load()
         reload()
+        // a first start, with nothing to take over: the presets' channels and filters
+        if (config.created && Presets.hasDefaults()) {
+            val d = defaults()
+            config.chatFilters = d.chatFilters
+            config.chatTabs = d.chatTabs
+            config.globalSwitch = d.globalSwitch
+            config.save()
+            reload()
+        }
         ChatApp.register()
         ChatHistory.register()
         DmAlerts.register()
@@ -134,6 +146,9 @@ object Parley : ClientModInitializer {
             DmHistory.tick()
             DmAlerts.tick()
             Players.tick(mc)
+            // the preset we are on finds which of its network's servers we are on
+            val here = profile()
+            for (p in Presets.all) p.lists?.tick(mc, p === here && mc.level != null)
             ChatHistory.tick(System.currentTimeMillis())
             Speakers.tick(System.currentTimeMillis())
         }

@@ -1,0 +1,63 @@
+package dev.parley.server
+
+import dev.parley.Parley
+import dev.parley.ServerProfile
+import dev.parley.chat.ChatLine
+import dev.parley.chat.Players
+
+/** A [ServerProfile] read from a file: what [preset] says, and nothing more. */
+class PresetProfile(val preset: ServerPreset) : ServerProfile {
+    private val sent = compile(preset.chat.sent)
+    private val dm = compile(preset.chat.dm)
+    private val line = compile(preset.chat.line)
+    private val fromStrangers = compile(preset.serverLines.fromStrangers)
+
+    /** Which of its network's servers we are on, if it says how to tell. */
+    val lists: PlayerLists? = preset.servers?.takeIf { it.url.isNotBlank() && it.names.isNotEmpty() }
+        ?.let { PlayerLists(it.url, it.names, it.players, it.updated) }
+
+    private val addresses = preset.addresses.map { it.lowercase() }.filter { it.isNotBlank() }
+
+    override fun matches(address: String): Boolean = addresses.any { it in address }
+
+    override fun parse(text: String): ChatLine? {
+        sent?.matchEntire(text)?.let { return line(ChatLine.Type.SENT, it, false) }
+        dm?.matchEntire(text)?.let { return line(ChatLine.Type.CHAT, it, true) }
+        line?.matchEntire(text)?.let { return line(ChatLine.Type.CHAT, it, false) }
+        return null
+    }
+
+    private fun line(type: ChatLine.Type, m: MatchResult, dm: Boolean): ChatLine? {
+        val name = group(m, "name") ?: return null
+        val rank = group(m, "rank")?.trim()?.ifEmpty { null }
+        return ChatLine(type, name, rank, group(m, "message"), dm)
+    }
+
+    override fun dmPrefix(name: String, reply: Boolean): String =
+        preset.commands.reply?.takeIf { reply } ?: preset.commands.dm.replace("{name}", name)
+
+    override fun subServer(): String? = lists?.current
+
+    override fun isServerLine(line: ChatLine): Boolean {
+        val pattern = fromStrangers ?: return false
+        val message = line.message ?: return false
+        val name = line.username ?: return false
+        return pattern.containsMatchIn(message) && !Players.everSeen(name)
+    }
+
+    override fun ignoreCommand(name: String): String? = preset.commands.ignore?.replace("{name}", name)
+
+    override fun glossary(): List<String> = preset.glossary
+
+    override val maxCommand: Int get() = preset.commands.maxLength
+
+    private fun compile(pattern: String?): Regex? = pattern?.takeIf { it.isNotBlank() }?.let {
+        runCatching { Regex(it, RegexOption.DOT_MATCHES_ALL) }
+            .onFailure { e -> Parley.LOG.warn("{}: not a valid regex, {}: {}", preset.name, it, e.message) }
+            .getOrNull()
+    }
+
+    private companion object {
+        fun group(m: MatchResult, name: String): String? = runCatching { (m.groups as MatchNamedGroupCollection)[name]?.value }.getOrNull()
+    }
+}

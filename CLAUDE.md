@@ -7,15 +7,19 @@ mappings. New code in Kotlin (ktlint_official, `java`/`javax`/`kotlin` imports l
 Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbAKCY2mgw
 
 - Needs only Pane (`../pane`, its own repo, taken in as `:pane` and bundled jar-in-jar).
-- **Parley knows no server.** A server is plugged in through `dev.parley.Parley`'s API (`ServerProfile`,
-  `Channel`s, listeners, menus, `defaults`); with none it falls back to `VanillaProfile`.
-- skyblock.net's is the module `skyblock/` (mod `parley-skyblock`, `dev.parley.skyblock`): its profile, Local,
-  spam filters, glossary, and which of the network's servers we are on (`PlayerLists`, from api.skyblock.net). It
-  bundles Parley, so installing it alone is enough. Skynet reads the server from it.
-- The goal: no server's code at all, a server a config file Parley reads. Until then, write a server's knowledge as
-  data (patterns, URLs, names) given to generic code, as `PlayerLists` is, so it can move into such a file.
+- **Parley knows no server.** A server is a preset file, `parley/servers/<name>.json` in a mod's jar or in
+  `config/parley/servers/` (a player's own win over a mod's of the same name): chat regexes with named groups
+  (`name`, `rank`, `message`), commands, server lines, how to tell a network's servers apart (`PlayerLists`), glossary,
+  default channels and filters. See `server/ServerPreset.kt`. A mod can still register a `ServerProfile` in code;
+  with none, `VanillaProfile`. Other mods add `Channel`s, listeners and menus through `dev.parley.Parley`.
+- skyblock.net's is the module `skyblock/` (mod `parley-skyblock`): only its preset,
+  `skyblock/src/main/resources/parley/servers/skyblock.net.json`, and tests against it. It bundles Parley, so
+  installing it alone is enough.
+- The goal: no server's code at all. Something a server needs that a preset can't say yet becomes a generic preset
+  option, not code for that server.
 - `../skyblocknet-economy` takes this folder in as `:parley` and `skyblock/` as `:parley-skyblock`; its glue
-  (`SkyblockChat.kt`) adds Skynet's part (# Arena, AFK replies). A change to the API is a change there too.
+  (`SkyblockChat.kt`) adds Skynet's part (# Arena, AFK replies) and reads the server from `Parley.profile()`.
+  A change to the API is a change there too.
 - `build.gradle` names its plugins without versions: they are in `settings.gradle`, used only when Parley is the root.
 - Config `config/parley.json`, data `<game dir>/parley/`. Settings in Cloth Config (optional), exposed through
   `ParleySettings.addTo` for hubs.

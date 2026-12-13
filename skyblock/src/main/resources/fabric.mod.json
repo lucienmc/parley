@@ -3,17 +3,9 @@
   "id": "parley-skyblock",
   "version": "${version}",
   "name": "Parley for skyblock.net",
-  "description": "Parley on skyblock.net: its chat and DMs read right, /r for replies, Local chat, its spam (votes, raffles, arena news) filtered, its words kept by translations.",
+  "description": "skyblock.net's chat for Parley, as a preset: its lines and DMs read right, /r for replies, which of its servers you are on, Local chat, its spam (votes, raffles, arena news) filtered, its words kept by translations.",
   "license": "MIT",
   "environment": "client",
-  "entrypoints": {
-    "client": [
-      {
-        "adapter": "kotlin",
-        "value": "dev.parley.skyblock.SkyblockNet"
-      }
-    ]
-  },
   "depends": {
     "fabricloader": ">=0.14.21",
     "minecraft": "~1.20.1",

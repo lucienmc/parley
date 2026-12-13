@@ -1,0 +1,61 @@
+package dev.parley.server
+
+import dev.parley.Parley
+import dev.parley.ParleyConfig
+import net.fabricmc.loader.api.FabricLoader
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * The servers' presets: the mods' own (`parley/servers/<name>.json` in their jars), then the player's
+ * (`config/parley/servers/<name>.json`), which take over a mod's of the same name and come first.
+ */
+object Presets {
+    const val FOLDER = "parley/servers"
+
+    /** The player's own, then the mods'. */
+    var all: List<PresetProfile> = emptyList()
+        private set
+
+    /** The player's own folder of presets. */
+    val userDir: Path get() = FabricLoader.getInstance().configDir.resolve(FOLDER)
+
+    fun load() {
+        val byName = LinkedHashMap<String, PresetProfile>()
+        // the player's first: they win over a mod's of the same name
+        read(listOf(userDir), byName)
+        read(FabricLoader.getInstance().allMods.mapNotNull { it.findPath(FOLDER).orElse(null) }, byName)
+        all = byName.values.toList()
+        if (all.isNotEmpty()) Parley.LOG.info("Server presets: {}", byName.keys.joinToString())
+    }
+
+    private fun read(dirs: List<Path>, into: MutableMap<String, PresetProfile>) {
+        for (dir in dirs) {
+            if (!Files.isDirectory(dir)) continue
+            runCatching {
+                Files.list(dir).use { files ->
+                    for (f in files.sorted()) {
+                        val name = f.fileName.toString().removeSuffix(".json")
+                        if (!f.fileName.toString().endsWith(".json") || name in into) continue
+                        runCatching { into[name] = PresetProfile(ServerPreset.read(Files.readString(f))) }
+                            .onFailure { Parley.LOG.warn("Could not read the server preset {}: {}", f, it.toString()) }
+                    }
+                }
+            }.onFailure { Parley.LOG.warn("Could not list {}: {}", dir, it.toString()) }
+        }
+    }
+
+    /** Parley's settings as the presets want them: their channels, filters and replacements, one after another. */
+    fun defaults(presets: List<ServerPreset> = all.map { it.preset }): ParleyConfig = ParleyConfig().apply {
+        for (p in presets) {
+            val d = p.defaults ?: continue
+            if (globalSwitch.isBlank()) d.globalSwitch?.let { globalSwitch = it }
+            chatTabs.addAll(d.chatTabs.map { it.copy() })
+            chatFilters.addAll(d.chatFilters.map { it.copy() })
+            replacements.addAll(d.replacements)
+        }
+    }
+
+    /** Whether any preset has settings of its own to start from. */
+    fun hasDefaults(): Boolean = all.any { it.preset.defaults != null }
+}

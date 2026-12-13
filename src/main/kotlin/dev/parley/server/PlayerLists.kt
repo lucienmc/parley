@@ -1,9 +1,9 @@
-package dev.parley.skyblock
+package dev.parley.server
 
 import com.google.gson.JsonParser
+import dev.parley.Parley
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
-import org.slf4j.LoggerFactory
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -13,13 +13,13 @@ import java.time.Duration
 /**
  * Which of a network's servers we are on, from the player lists it publishes: one JSON document per server at [url]
  * ("{server}" in it for the name), our UUID in its [players] array, [updated] its time in seconds. Nothing in here
- * is one network's: what it is told is, so it can come from a config file.
+ * is one network's: a [ServerPreset] tells it.
  */
 class PlayerLists(
     val url: String,
     val servers: List<String>,
     val players: String = "players",
-    val updated: String? = "updateTs",
+    val updated: String? = null,
 ) {
     /** The server we were found on; null for none, or while unknown (just after a switch). */
     @Volatile
@@ -67,7 +67,7 @@ class PlayerLists(
                     current = null
                 }
             } catch (e: Exception) {
-                LOG.debug("Could not read {}'s players: {}", server, e.toString())
+                Parley.LOG.debug("Could not read {}'s players: {}", server, e.toString())
             }
         }
     }
@@ -83,7 +83,6 @@ class PlayerLists(
     }
 
     private companion object {
-        val LOG = LoggerFactory.getLogger("parley-skyblock")
         const val REFRESH_MS = 15_000L
         const val SEARCH_MS = 4_000L
     }

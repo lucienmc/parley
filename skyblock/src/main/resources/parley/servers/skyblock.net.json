@@ -1,0 +1,85 @@
+{
+  "name": "skyblock.net",
+  "addresses": [
+    "skyblock.net"
+  ],
+  "chat": {
+    "sent": "^\\[me -> (?:\\[[^\\]]*\\] )*(?<name>\\.?\\w+)(?:@[\\w-]+)?\\] (?<message>.*)$",
+    "dm": "^\\[(?<rank>(?:\\[[^\\]]*\\] )*)(?<name>\\.?\\w+)(?:@[\\w-]+)? -> me\\] (?<message>.*)$",
+    "line": "^(?<rank>(?:\\[[^\\]]*\\] )*)(?<name>\\.?\\w+): (?<message>.*)$"
+  },
+  "commands": {
+    "dm": "msg {name} ",
+    "reply": "r ",
+    "ignore": "ignore {name}"
+  },
+  "serverLines": {
+    "fromStrangers": "^\\$"
+  },
+  "servers": {
+    "url": "https://api.skyblock.net/gamemode/{server}",
+    "names": [
+      "economy",
+      "skyblock",
+      "mobarena"
+    ],
+    "players": "players",
+    "updated": "updateTs"
+  },
+  "glossary": [
+    "is = island (your skyblock island); /is, /visit name: commands",
+    "ah = auction house",
+    "afk, afk chamber = a mob spawner room players pay to idle in",
+    "tp, tpa = teleport (request)",
+    "ma, mob arena = the mob arena minigame; gems = its currency",
+    "skybucks, $ = the server's money; k = thousand, m = million",
+    "croppers = crop hoppers",
+    "cata, cataclysm = a mob arena difficulty",
+    "gg, ty, np, ngl, idk, lmao, lol = chat slang, unchanged"
+  ],
+  "defaults": {
+    "globalSwitch": "global",
+    "replacements": [
+      "\\b[Ll]ex\\b => Lexi"
+    ],
+    "chatTabs": [
+      {
+        "name": "Local",
+        "short": "L",
+        "enabled": true,
+        "pattern": "^\\[L\\] ",
+        "switch": "local",
+        "badge": true,
+        "servers": "skyblock, economy",
+        "color": ""
+      }
+    ],
+    "chatFilters": [
+      {
+        "name": "Votes",
+        "enabled": true,
+        "pattern": "^\\[Vote\\] \\S+ (voted at |was .*lucky and received )"
+      },
+      {
+        "name": "Raffle",
+        "enabled": true,
+        "pattern": "^(\\[SBRaffle\\] (?!You )|\\[Skyblock\\] (Enter the (SB|Skyblock) Raffle|Purchase .*[Rr]affle [Tt]icket))"
+      },
+      {
+        "name": "Island welcome",
+        "enabled": true,
+        "pattern": "^=+ Welcome to \\S+'s Island =+$"
+      },
+      {
+        "name": "Mob Arena",
+        "enabled": true,
+        "pattern": "^\\[MobArena\\] \\S+ arena (is starting in \\d+ mins?|has begun|has now ended)! /mobarena$"
+      },
+      {
+        "name": "SkyWars",
+        "enabled": true,
+        "pattern": "^\\[SkyWars\\] "
+      }
+    ]
+  }
+}

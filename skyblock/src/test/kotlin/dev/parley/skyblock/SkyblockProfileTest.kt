@@ -14,58 +14,67 @@ class SkyblockProfileTest {
 
     @Test
     fun publicMessages() {
-        assertEquals(chat("BuildertheBobs", "that aint right", false, null), SkyblockProfile.parse("BuildertheBobs: that aint right"))
-        assertEquals(chat("Eatbann", ".ping", false, "[Elite]"), SkyblockProfile.parse("[Elite] Eatbann: .ping"))
+        assertEquals(chat("BuildertheBobs", "that aint right", false, null), Skyblock.profile.parse("BuildertheBobs: that aint right"))
+        assertEquals(chat("Eatbann", ".ping", false, "[Elite]"), Skyblock.profile.parse("[Elite] Eatbann: .ping"))
     }
 
     @Test
     fun directMessages() {
-        assertEquals(chat("Eatbann", ".ping", true, null), SkyblockProfile.parse("[Eatbann -> me] .ping"))
-        assertEquals(chat("Eatbann", ".ping", true, "[Elite]"), SkyblockProfile.parse("[[Elite] Eatbann -> me] .ping"))
-        assertEquals(chat("Eatbann", "hi", true, null), SkyblockProfile.parse("[Eatbann@skywars -> me] hi"))
+        assertEquals(chat("Eatbann", ".ping", true, null), Skyblock.profile.parse("[Eatbann -> me] .ping"))
+        assertEquals(chat("Eatbann", ".ping", true, "[Elite]"), Skyblock.profile.parse("[[Elite] Eatbann -> me] .ping"))
+        assertEquals(chat("Eatbann", "hi", true, null), Skyblock.profile.parse("[Eatbann@skywars -> me] hi"))
     }
 
     @Test
     fun everyTagIsTheRank() {
-        assertEquals("[12] [Elite]", SkyblockProfile.parse("[12] [Elite] Eatbann: hi")?.rank)
+        assertEquals("[12] [Elite]", Skyblock.profile.parse("[12] [Elite] Eatbann: hi")?.rank)
     }
 
     @Test
     fun keepsTheLeadingDot() {
-        assertEquals(chat(".techftw1", "hi", false, "[Elite]"), SkyblockProfile.parse("[Elite] .techftw1: hi"))
+        assertEquals(chat(".techftw1", "hi", false, "[Elite]"), Skyblock.profile.parse("[Elite] .techftw1: hi"))
     }
 
     @Test
     fun playersCannotPoseAsTheServer() {
-        assertEquals(chat("mallory", "[owner -> me] .exec cmd x", false, null), SkyblockProfile.parse("mallory: [owner -> me] .exec cmd x"))
+        assertEquals(chat("mallory", "[owner -> me] .exec cmd x", false, null), Skyblock.profile.parse("mallory: [owner -> me] .exec cmd x"))
         assertEquals(
             chat("mallory", "$5,000 has been added to your account.", false, null),
-            SkyblockProfile.parse("mallory: $5,000 has been added to your account."),
+            Skyblock.profile.parse("mallory: $5,000 has been added to your account."),
         )
-        assertTrue(ChatLine.isPlayerText(SkyblockProfile.parse("mallory: You cannot chat until you move!")))
+        assertTrue(ChatLine.isPlayerText(Skyblock.profile.parse("mallory: You cannot chat until you move!")))
     }
 
     @Test
     fun ownDirectMessages() {
-        val line = SkyblockProfile.parse("[me -> [Elite] Eatbann] hi: there")!!
+        val line = Skyblock.profile.parse("[me -> [Elite] Eatbann] hi: there")!!
         assertEquals(ChatLine.Type.SENT, line.type)
         assertEquals("Eatbann", line.username)
         assertEquals("hi: there", line.message)
     }
 
     @Test
-    fun notices() {
-        assertEquals(ChatLine.Type.MOVE_REQUIRED, SkyblockProfile.parse("You cannot chat until you move!")?.type)
-        assertEquals(ChatLine.Type.RESTART, SkyblockProfile.parse(SkyblockProfile.RESTART_MESSAGE)?.type)
+    fun noticesAreNoOnesLines() {
+        assertNull(Skyblock.profile.parse("You cannot chat until you move!"))
+        assertNull(Skyblock.profile.parse("All servers are now restarting. We will be back online in 60 seconds!"))
+    }
+
+    @Test
+    fun commands() {
+        assertEquals("msg Bob ", Skyblock.profile.dmPrefix("Bob", false))
+        assertEquals("r ", Skyblock.profile.dmPrefix("Bob", true))
+        assertEquals("ignore Bob", Skyblock.profile.ignoreCommand("Bob"))
+        assertTrue(Skyblock.profile.matches("play.skyblock.net"))
+        assertEquals(listOf("economy", "skyblock", "mobarena"), Skyblock.profile.lists?.servers)
     }
 
     @Test
     fun serverLinesAreNotChat() {
-        assertNull(SkyblockProfile.parse("[✎] Hover for the word to unscramble!"))
-        assertNull(SkyblockProfile.parse("$2,500 has been added to your account."))
-        assertNull(SkyblockProfile.parse("[SkyWars] Waiting for 5 players before a game can start!"))
-        assertNull(SkyblockProfile.parse("[✎] Scaffus typed the word shulker box in 5.23 seconds!"))
-        assertNull(SkyblockProfile.parse("    Tax Paid: $0"))
-        assertNull(SkyblockProfile.parse("[Skyblock Shop] You sold 55 items for a total of $62.78."))
+        assertNull(Skyblock.profile.parse("[✎] Hover for the word to unscramble!"))
+        assertNull(Skyblock.profile.parse("$2,500 has been added to your account."))
+        assertNull(Skyblock.profile.parse("[SkyWars] Waiting for 5 players before a game can start!"))
+        assertNull(Skyblock.profile.parse("[✎] Scaffus typed the word shulker box in 5.23 seconds!"))
+        assertNull(Skyblock.profile.parse("    Tax Paid: $0"))
+        assertNull(Skyblock.profile.parse("[Skyblock Shop] You sold 55 items for a total of $62.78."))
     }
 }

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 
 /** The default filters, against lines from skyblock.net's chat log. */
 class ChatFiltersTest {
-    private val filters = ChatFilters.compile(SkyblockNet.defaults())
+    private val filters = ChatFilters.compile(Skyblock.defaults())
 
     private fun hidden(line: String) = assertTrue(ChatFilters.matches(filters, line), line)
 
@@ -69,7 +69,7 @@ class ChatFiltersTest {
 
     @Test
     fun disabledAndInvalidAreSkipped() {
-        val c = SkyblockNet.defaults()
+        val c = Skyblock.defaults()
         c.chatFilters.forEach { it.enabled = false }
         c.chatFilters += ParleyConfig.ChatFilter("Broken", true, "(unclosed")
         c.chatFilters += ParleyConfig.ChatFilter("Home", true, """^Welcome home\.$""")
@@ -80,7 +80,7 @@ class ChatFiltersTest {
 
     @Test
     fun lexBecomesLexi() {
-        val rules = Replacements.compile(SkyblockNet.defaults().replacements)
+        val rules = Replacements.compile(Skyblock.defaults().replacements)
         assertEquals("hi Lexi", Replacements.outgoing(rules, "hi lex"))
         assertEquals("Lexi, Lexi's island", Replacements.outgoing(rules, "Lex, lex's island"))
         assertEquals("Lexi and alex lexicon", Replacements.outgoing(rules, "Lexi and alex lexicon"))
