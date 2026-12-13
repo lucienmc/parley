@@ -65,7 +65,7 @@ object ParleySettings {
                     description = "The players online, on the chat's right while it is open. Click one to message them"
                 }
                 toggle("Better player list", ParleyConfig::betterTabList) {
-                    description = "The player list (Tab): ping in ms, favorites and players you DM first, their nicks, how many are online"
+                    description = "The player list (Tab) in Parley's look: favorites and players you DM first, ping in ms, your nicks for them. Off: the game's"
                 }
             }
             section("Sorting lines") {
