@@ -11,6 +11,7 @@ import dev.parley.chat.ActionBarLines
 import dev.parley.chat.Ads
 import dev.parley.chat.DmAlerts
 import dev.parley.chat.DmTabs
+import dev.parley.chat.Prompts
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -103,7 +104,8 @@ object ChatTabBar {
         val unread = DmTabs.tabs().filter { it.unread > 0 && !it.isCustom && !DmTabs.isMuted(it.name) }
         val favorites = Parley.config.favorites.filter { f -> unread.none { it.name.equals(f, ignoreCase = true) } }
         val names = unread.map { it.name } + favorites
-        val tp = DmTabs.server.urgent && DmTabs.server.unread > 0
+        val prompt = Prompts.live().firstOrNull()
+        val tp = prompt != null || (DmTabs.server.urgent && DmTabs.server.unread > 0)
         if (names.isEmpty() && !tp) return
         val font = mc.font
         val step = FACE + 5
@@ -112,7 +114,7 @@ object ChatTabBar {
         val total = unread.sumOf { it.unread }
         val words = buildList {
             if (total > 0) add("$total unread" to Theme.ARENA)
-            if (tp) add("⚑ Teleport request" to Theme.TIME)
+            if (tp) add("⚑ ${prompt?.title ?: "Server"}" to (prompt?.color ?: Theme.TIME))
         }
         val wordsW = words.sumOf { font.width(it.first) + 6 }
         val fits = maxOf(0, (room - 6 - wordsW) / step)

@@ -20,6 +20,8 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 - `../skyblocknet-economy` takes this folder in as `:parley` and `skyblock/` as `:parley-skyblock`; its glue
   (`SkyblockChat.kt`) adds Skynet's part (# Arena, AFK replies) and reads the server from `Parley.profile()`.
   A change to the API is a change there too.
+- Text into UI: what a server asks in chat lines and waits on (a teleport request) is a `Prompts.Prompt` (a banner
+  with buttons in the open chat, a line in the DM widget); the mod that knows the lines hides them and shows one.
 - `build.gradle` names its plugins without versions: they are in `settings.gradle`, used only when Parley is the root.
 - Config `config/parley.json`, data `<game dir>/parley/`. Settings in Pane's settings kit: `ParleySettings.settings()`
   (pages for a hub too), opened through the `Parley.settings` hook (Mod Menu, Global's right-click menu). No Cloth Config.

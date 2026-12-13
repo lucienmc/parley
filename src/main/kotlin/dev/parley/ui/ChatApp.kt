@@ -14,6 +14,7 @@ import dev.parley.chat.ChatHistory
 import dev.parley.chat.ChatLine
 import dev.parley.chat.DmTabs
 import dev.parley.chat.FilterSuggest
+import dev.parley.chat.Prompts
 import dev.parley.chat.ServerSenders
 import dev.parley.chat.Speakers
 import dev.parley.chat.Translate
@@ -521,6 +522,7 @@ object ChatApp {
             g.drawString(font, empty, x0 + (paneW - font.width(empty)) / 2, (HEADER + bottom) / 2, Theme.FAINT, false)
         }
         g.disableScissor()
+        prompts(g, font, x0, x1, mx, my)
         drag(my, bottom)
         if (selected.size > 1) {
             val text = "${selected.size} selected · Ctrl+C copies · right-click for more"
@@ -540,6 +542,53 @@ object ChatApp {
         g.pose().popPose()
         if (!PopupMenu.isOpen()) styleAt(font, mx.toDouble(), my.toDouble())?.let { g.renderComponentHoverEffect(font, it, mx, my) }
     }
+
+    /** A prompt's button where it was drawn this frame, to click. */
+    private class PromptButton(val prompt: Prompts.Prompt, val action: Prompts.Action, val x0: Int, val y0: Int, val x1: Int, val y1: Int)
+
+    private val promptButtons = ArrayList<PromptButton>()
+
+    /**
+     * What waits for an answer (see [Prompts]), as banners over the top of the messages: a face, what it is and
+     * who, its buttons on the right, its time left draining along its bottom.
+     */
+    private fun prompts(g: GuiGraphics, font: Font, x0: Int, x1: Int, mx: Int, my: Int) {
+        promptButtons.clear()
+        var y = HEADER + 4
+        for (p in Prompts.live().take(3)) {
+            val bx0 = x0 + 6
+            val bx1 = x1 - 6
+            g.pose().pushPose()
+            g.pose().translate(0f, 0f, 150f)
+            g.fill(bx0, y, bx1, y + PROMPT_H, Theme.RAISED)
+            g.fill(bx0, y, bx0 + 2, y + PROMPT_H, p.color)
+            var tx = bx0 + 7
+            if (p.face != null) {
+                Slots.face(g, p.face, tx, y + 5, 16)
+                tx += 21
+            }
+            // the buttons, right to left
+            var right = bx1 - 5
+            for (a in p.actions.asReversed()) {
+                val w = font.width(a.label) + 12
+                val b = PromptButton(p, a, right - w, y + 6, right, y + PROMPT_H - 6)
+                val hover = mx >= b.x0 && mx < b.x1 && my >= b.y0 && my < b.y1 && !PopupMenu.isOpen()
+                g.fill(b.x0, b.y0, b.x1, b.y1, if (a.primary) Theme.ACCENT else Theme.CARD)
+                if (hover) g.fill(b.x0, b.y0, b.x1, b.y1, Theme.HOVER)
+                g.drawString(font, a.label, b.x0 + 6, b.y0 + (b.y1 - b.y0 - 8) / 2, Theme.TEXT, false)
+                promptButtons += b
+                right -= w + 4
+            }
+            val room = right - tx - 6
+            g.drawString(font, Theme.fit(font, p.title, room), tx, y + 4, p.color, false)
+            g.drawString(font, Theme.fit(font, p.text, room), tx, y + 15, Theme.TEXT, false)
+            if (p.ms > 0) g.fill(bx0 + 2, y + PROMPT_H - 1, bx0 + 2 + ((bx1 - bx0 - 2) * p.left()).toInt(), y + PROMPT_H, p.color)
+            g.pose().popPose()
+            y += PROMPT_H + 3
+        }
+    }
+
+    private const val PROMPT_H = 28
 
     private fun header(g: GuiGraphics, font: Font, x0: Int, x1: Int, tab: DmTabs.Tab?, mx: Int, my: Int) {
         g.fill(x0, HEADER - 1, x1, HEADER, Theme.TRACK)
@@ -728,6 +777,10 @@ object ChatApp {
             return true
         }
         if (focusedBox != null) focusBox(null)
+        promptButtons.firstOrNull { mx >= it.x0 && mx < it.x1 && my >= it.y0 && my < it.y1 }?.let {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) Prompts.answer(it.prompt, it.action)
+            return true
+        }
         if (mx < left() || mx >= right(width) || my >= bottom(height)) return false
         if (scroll > 0 && my >= bottom(height) - 14 && mx >= right(width) - 110) {
             scroll = 0
