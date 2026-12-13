@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test
 
 /** The default filters, against lines from skyblock.net's chat log. */
 class ChatFiltersTest {
-    private val filters = ChatFilters.compile(Skyblock.defaults())
+    // the preset's filters ship off: each turned on, as a player would
+    private val filters = ChatFilters.compile(Skyblock.defaults().apply { chatFilters.forEach { it.enabled = true } })
 
     private fun hidden(line: String) = assertTrue(ChatFilters.matches(filters, line), line)
 
@@ -79,8 +80,15 @@ class ChatFiltersTest {
     }
 
     @Test
-    fun lexBecomesLexi() {
-        val rules = Replacements.compile(Skyblock.defaults().replacements)
+    fun filtersShipOff() = assertTrue(Skyblock.defaults().chatFilters.none { it.enabled })
+
+    @Test
+    fun noReplacementsShipped() = assertTrue(Skyblock.defaults().replacements.isEmpty())
+
+    @Test
+    fun replacementsLeaveCommandsAlone() {
+        // a player's own rule, with skyblock.net's commands
+        val rules = Replacements.compile(listOf("""\b[Ll]ex\b => Lexi"""))
         assertEquals("hi Lexi", Replacements.outgoing(rules, "hi lex"))
         assertEquals("Lexi, Lexi's island", Replacements.outgoing(rules, "Lex, lex's island"))
         assertEquals("Lexi and alex lexicon", Replacements.outgoing(rules, "Lexi and alex lexicon"))

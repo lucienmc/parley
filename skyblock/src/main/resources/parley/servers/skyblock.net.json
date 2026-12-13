@@ -39,9 +39,6 @@
   ],
   "defaults": {
     "globalSwitch": "global",
-    "replacements": [
-      "\\b[Ll]ex\\b => Lexi"
-    ],
     "chatTabs": [
       {
         "name": "Local",
@@ -57,27 +54,27 @@
     "chatFilters": [
       {
         "name": "Votes",
-        "enabled": true,
+        "enabled": false,
         "pattern": "^\\[Vote\\] \\S+ (voted at |was .*lucky and received )"
       },
       {
         "name": "Raffle",
-        "enabled": true,
+        "enabled": false,
         "pattern": "^(\\[SBRaffle\\] (?!You )|\\[Skyblock\\] (Enter the (SB|Skyblock) Raffle|Purchase .*[Rr]affle [Tt]icket))"
       },
       {
         "name": "Island welcome",
-        "enabled": true,
+        "enabled": false,
         "pattern": "^=+ Welcome to \\S+'s Island =+$"
       },
       {
         "name": "Mob Arena",
-        "enabled": true,
+        "enabled": false,
         "pattern": "^\\[MobArena\\] \\S+ arena (is starting in \\d+ mins?|has begun|has now ended)! /mobarena$"
       },
       {
         "name": "SkyWars",
-        "enabled": true,
+        "enabled": false,
         "pattern": "^\\[SkyWars\\] "
       }
     ]
