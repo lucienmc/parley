@@ -1,36 +1,98 @@
 # Parley
 
-The chat as a chat app: DM tabs, channels, filters, history, alerts, members. Fabric, Minecraft 1.20.1, Mojang
-mappings. New code in Kotlin (ktlint_official, `java`/`javax`/`kotlin` imports last); mixins stay Java in
-`dev.parley.mixin`, members prefixed `parley$`. No em dash in UI text, comments or commit messages.
+The Minecraft chat as a chat app, Discord-like: a sidebar of channels and DM tabs, the open channel's messages
+grouped by sender with faces, a members list, player cards, filters, spam detection, history across sessions,
+translation, alerts. Client mod: Fabric, Minecraft 1.20.1, Mojang mappings, Kotlin (mixins in Java).
 
 Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbAKCY2mgw
 
-- Needs only Pane (`../pane`, its own repo, taken in as `:pane` and bundled jar-in-jar).
-- **Parley knows no server.** A server is a preset file, `parley/servers/<name>.json` in a mod's jar or in
-  `config/parley/servers/` (a player's own win over a mod's of the same name): chat regexes with named groups
-  (`name`, `rank`, `message`), commands, server lines, how to tell a network's servers apart (`PlayerLists`), glossary,
-  default channels and filters. See `server/ServerPreset.kt`. A mod can still register a `ServerProfile` in code;
-  with none, `VanillaProfile`. Other mods add `Channel`s, listeners and menus through `dev.parley.Parley`.
-- skyblock.net's is the module `skyblock/` (mod `parley-skyblock`): only its preset,
-  `skyblock/src/main/resources/parley/servers/skyblock.net.json`, and tests against it. It bundles Parley, so
-  installing it alone is enough.
-- The goal: no server's code at all. Something a server needs that a preset can't say yet becomes a generic preset
-  option, not code for that server.
-- `../skyblocknet-economy` takes this folder in as `:parley` and `skyblock/` as `:parley-skyblock`; its glue
-  (`SkyblockChat.kt`) adds Skynet's part (# Arena, AFK replies) and reads the server from `Parley.profile()`.
-  A change to the API is a change there too.
-- Text into UI: what a server asks in chat lines and waits on (a teleport request) is a `Prompts.Prompt` (a banner
-  with buttons in the open chat, a line in the DM widget); the mod that knows the lines hides them and shows one.
-- `build.gradle` names its plugins without versions: they are in `settings.gradle`, used only when Parley is the root.
-- Config `config/parley.json`, data `<game dir>/parley/`. Settings in Pane's settings kit: `ParleySettings.settings()`
-  (pages for a hub too), opened through the `Parley.settings` hook (Mod Menu, Global's right-click menu). No Cloth Config.
-- Players: `UserCards` / `ProfileView` hold what the server says of them (its hover text read as stats) and what
-  you keep (nick, note, favorite, trusted or wary, mute). Clicking a face or name docks the card by the chat, which
-  stays usable; a DM tab shows the same profile in the members list's place; hovering a name in the chat or the
-  list shows the compact card. Menus stay short: what is about a player goes on the card. Mute never deletes: messages are obscured or hidden from view (`muteMode`).
-- Controls come from Pane (`Hits`, `FlatField`, `PopupMenu`...): none drawn by hand here.
+## Build, test, run
 
 ```sh
-./gradlew build
+./gradlew build                                        # Parley and parley-skyblock, with tests
+./gradlew test --tests 'dev.parley.ui.ChannelPaletteTest'
+./gradlew :parley-skyblock:test                        # the skyblock.net preset against real lines
 ```
+
+- Builds alone, taking in `../pane` (its own repo) as `:pane`; Pane is bundled jar-in-jar.
+- `../skyblocknet-economy` takes this folder in as `:parley` and `skyblock/` as `:parley-skyblock`. It is what gets
+  played: its `dev/reload.sh` builds `skynet.jar` (which bundles Parley), installs it in the Modrinth profile
+  `~/.local/share/ModrinthApp/profiles/Skyblock/mods` and hot-swaps it into a game started with JDWP on port 5005.
+  Hot swap only changes method bodies: a new class, a new or changed mixin, a new field needs the game restarted.
+- `build.gradle` names its plugins without versions: they are in `settings.gradle`, used only when Parley is the root.
+- Tests are plain JUnit with no game running: keep logic worth testing in functions that take plain values
+  (see `FilterSuggest`, `Ads.learn`, `ChannelPalette.score`, `MembersPanel.rankOf`).
+
+## Rules
+
+- **Parley knows no server.** A server is a preset file, never code: `parley/servers/<name>.json` in a mod's jar or
+  in `config/parley/servers/` (a player's own wins over a mod's of the same name). Something a server needs that a
+  preset can't say yet becomes a generic preset option (an example: `commands.switchAnswer`, `switchRefused`), not an
+  `if` for that server and not its text in a regex here. skyblock.net's preset is the module `skyblock/`
+  (mod `parley-skyblock`, the preset plus tests, no code); it bundles Parley, so installing it alone is enough.
+- **Controls come from Pane** (`Hits`, `FlatField`, `FlatArea`, `PopupMenu`, `ScrollBar`, `Theme`...). A control two
+  screens need goes into Pane first. Colors are `Theme` tokens, never raw hex.
+- **No migration code.** A renamed config key, file or field is moved by hand on the machines that have it.
+- **Mute never deletes**: muted players' messages are obscured or hidden from view (`muteMode`), still kept.
+- Menus stay short: what is about a player goes on their card (`ProfileView`), not in menus.
+- Settings: features that only add information start on; anything that sends a command, a sound or a
+  notification starts off. Labels say what you see.
+- New code in Kotlin, ktlint_official style, `java`/`javax`/`kotlin` imports last. Nothing runs ktlint in the build
+  yet, and the code is written to about 160 columns, so only follow its non-wrapping rules (import order, one
+  KDoc per declaration, blank line before a commented declaration).
+- Mixins stay Java in `dev.parley.mixin`, listed in `parley.mixins.json`; their members are prefixed `parley$`.
+  Mixins call into Kotlin `object`s (`@JvmStatic` on what they call); keep logic out of them.
+- No em dash in UI text, comments or commit messages.
+- Comments and KDoc in the codebase's own voice: say what a thing is or holds, as a phrase ("The open channel's
+  messages, oldest first."), not "This function returns...". Say why when it isn't obvious.
+
+## Layout
+
+`src/main/kotlin/dev/parley/`
+
+| Where | What |
+|---|---|
+| `Parley.kt` | Entry point and the API other mods use (below). `profile()` picks the server's profile by address. |
+| `ParleyConfig.kt` | `config/parley.json`. Data goes in `<game dir>/parley/`, per account in `parley/<uuid>/`. |
+| `ServerProfile.kt`, `Channel.kt` | The two extension interfaces: a server's chat, a channel another mod adds. |
+| `server/` | Presets: `ServerPreset` (the JSON's shape, documented field by field), `PresetProfile` (a preset as a `ServerProfile`), `Presets` (loading), `PlayerLists` (which of a network's servers we are on). |
+| `chat/` | Logic, little drawing. `DmTabs` (tabs, channels, unread, what typed text is sent as), `ChatLine` (a parsed line), filters (`ChatFilters`, `FilterSuggest`, `ActionBarLines`, `Ads`, `ServerSenders`), memory (`History`/`HistoryStore` SQLite, `ChatHistory`, `Players`, `Profiles`, `Speakers`), `Translate` (Ollama or DeepL), `DmAlerts`, `Prompts`, `Replacements`, `ChatKeys`. |
+| `ui/` | Drawing. `ChatApp` (the open chat's message pane, and the compact feed while playing), `ChatTabBar` (sidebar), `MembersPanel`, `UserCards` (in `UserCard.kt`)/`ProfileView` (player cards), `ChannelPalette` (Ctrl+Space), `TabList`/`TabListScreen` (player list), `ChatFrame` (where the app sits), dialogs (`FilterScreen`, `ChannelScreen`). |
+| `compat/` | Settings (`ParleySettings`, in Pane's settings kit; no Cloth Config) and Mod Menu. |
+| `src/main/java/dev/parley/mixin/` | Hooks into `ChatScreen`, `ChatComponent`, `KeyboardHandler`, `MouseHandler`, the player list and command suggestions. |
+
+## How the open chat fits together
+
+- **Who gets input, in order.** Keys (`ChatScreenMixin.parley$cycleTabs`): Ctrl+Space toggles the palette; the open
+  palette; a player card's text box; then, chat app on, Ctrl+F (search), the search or find box, Ctrl+C (selection),
+  Page Up/Down; then Ctrl+Tab and Ctrl+1 to 9 for tabs. Typed characters go through `KeyboardHandlerMixin` before the
+  screen (other mods, Chat Patches, replace `ChatScreen.charTyped`): a shortcut's own character is swallowed
+  (`ChatKeys`), then the palette, a search box or a card's box take it. Clicks (`parley$clickTab`): palette, popup
+  menu, cards, message pane, sidebar, members list. Sending: `Replacements`, then `DmTabs.outgoing` decides what the
+  text is sent as (`/msg`, `/r`, a channel's prefix).
+- **Coordinates.** The app's columns are laid out as if the frame were the whole screen and drawn translated by
+  `ChatFrame.x/y` (the frame is a centered window when `chatWindow` is on). `ChatApp`, `ChatTabBar` and
+  `MembersPanel` get frame coordinates; cards, menus and the palette work in screen coordinates. `ChatApp` also
+  scales its messages by the text size from the pane's bottom left: `sx`/`sy` map the mouse in, `screenX`/`screenY`
+  map back out. Scissors take screen coordinates whatever the pose (`ChatFrame.scissor`).
+- **Layers.** Drawn in this order, later on top: message pane, sidebar, members list, the docked card, the hover
+  card, the popup menu, the palette. Overlays also translate z (cards, menus and palette 400, the player list 500)
+  so depth testing keeps them over anything drawn after them.
+- **Hover doesn't go through.** When the mouse is on a card or the palette is open, the columns below are given a
+  far-away mouse (`ChatScreenMixin`, `covered`). Anything new drawn over the columns must be added to that check.
+- **Hand-drawn controls** register their click regions per frame in a Pane `Hits`, cleared at the start of each
+  frame; the click handler asks it. Text boxes are Pane `FlatField`s placed each frame.
+- **The hover card** (`UserCards.hovering(name, rect, side)`) is called each frame the mouse is on a name, with the
+  name's screen rectangle. It opens touching the name and stays while the mouse is on the name or the card.
+
+## Used by other mods
+
+`../skyblocknet-economy` (its glue, `SkyblockChat.kt`, and its core) uses: `Parley` (`register`, `profile`,
+`channels`, `playerMenu`, `serverMenu`, `dmListeners`, `sentListeners`, `ownLines`, `settings`, `hidesTabList`,
+`active`), `Channel`, `ChatLine`, `chat.Chat`, `DmTabs`, `DmAlerts`, `Prompts`, `ParleySettings`, `PresetProfile`,
+`ServerPreset`, and from `ui`: `ChatApp`, `ChatTabBar` (`onlineDot`), `DmToast`, `NameColors`. Changing any of
+these is a change there too: build it (`cd ../skyblocknet-economy && ./gradlew build`).
+
+- Text into UI: what a server asks in chat lines and waits on (a teleport request) is a `Prompts.Prompt` (a banner
+  with buttons in the open chat, a line in the DM widget); the mod that knows the lines hides them and shows one.
+- Another mod's lines that look like chat but aren't a player's: `Parley.ownLines`. Its own channel: a `Channel`.
