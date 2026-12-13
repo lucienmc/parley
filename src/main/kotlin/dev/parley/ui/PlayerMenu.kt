@@ -33,4 +33,15 @@ object PlayerMenu {
     fun dm(name: String) = PopupMenu.Item("Message", "✉") { DmTabs.message(name) }
 
     fun copyName(name: String) = PopupMenu.Item("Copy name", "⎘") { Minecraft.getInstance().keyboardHandler.clipboard = name }
+
+    /** A player's whole menu, as the members list and the player list give it. */
+    fun menu(name: String): List<PopupMenu.Item> = listOf(
+        profile(name),
+        dm(name),
+        copyName(name),
+        PopupMenu.separator(),
+        favorite(name),
+        mute(name),
+        *extras(name),
+    )
 }

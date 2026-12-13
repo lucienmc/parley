@@ -259,6 +259,7 @@ object ChatApp {
     /** The chat closed: no search left behind. */
     @JvmStatic
     fun closed() {
+        ChannelPalette.close()
         PopupMenu.close()
         UserCards.closed()
         focusedBox = null
@@ -668,10 +669,11 @@ object ChatApp {
         }
         g.pose().popPose()
         if (!PopupMenu.isOpen()) {
-            // on a name or face, their small card in place of the server's text
-            val sender = senders.lastOrNull { (r, _) -> sx(mx.toDouble()) >= r[0] && sx(mx.toDouble()) < r[2] && sy(my.toDouble()) >= r[1] && sy(my.toDouble()) < r[3] }?.second
-            if (sender != null) {
-                if (!UserCards.covers(mx + ChatFrame.x, my + ChatFrame.y)) UserCards.compact(g, font, sender, mx, my)
+            // on a name or face, their small card under it in place of the server's text; not while selecting
+            val hit = senders.lastOrNull { (r, _) -> sx(mx.toDouble()) >= r[0] && sx(mx.toDouble()) < r[2] && sy(my.toDouble()) >= r[1] && sy(my.toDouble()) < r[3] }
+            if (hit != null) {
+                val (r, sender) = hit
+                if (!dragging) UserCards.hovering(sender, screenX(r[0]), screenY(r[1]), screenX(r[2]), screenY(r[3]), UserCards.Side.BELOW)
             } else {
                 styleAt(font, mx.toDouble(), my.toDouble())?.let { g.renderComponentHoverEffect(font, it, mx, my) }
             }
@@ -772,6 +774,11 @@ object ChatApp {
     private fun sx(mx: Double): Double = originX + (mx - originX) / textScale
 
     private fun sy(my: Double): Double = originY + (my - originY) / textScale
+
+    /** A laid-out point back on the screen, the frame's place added. */
+    private fun screenX(x: Int): Int = ChatFrame.x + (originX + (x - originX) * textScale).toInt()
+
+    private fun screenY(y: Int): Int = ChatFrame.y + (originY + (y - originY) * textScale).toInt()
 
     // ---- the right-click menu
 
@@ -1039,6 +1046,8 @@ object ChatApp {
             dragging = false
             return
         }
+        // over a card: no mouse here this frame, the selection stays as it was
+        if (mx < -1000) return
         if (my < HEADER + 8) scroll = (scroll + 3).coerceIn(0, maxScroll)
         if (my > bottom - 8) scroll = (scroll - 3).coerceIn(0, maxScroll)
         posAt(font, mx.toDouble(), my.coerceIn(HEADER, bottom - 1).toDouble(), nearest = true)?.let { selTo = it }

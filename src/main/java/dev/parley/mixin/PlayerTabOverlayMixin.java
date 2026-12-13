@@ -2,6 +2,7 @@ package dev.parley.mixin;
 
 import dev.parley.Parley;
 import dev.parley.ui.TabList;
+import dev.parley.ui.TabListScreen;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -26,6 +27,11 @@ public abstract class PlayerTabOverlayMixin {
             return;
         }
         if (!TabList.on()) return;
+        // held open as a screen: drawn there, not twice
+        if (Minecraft.getInstance().screen instanceof TabListScreen) {
+            ci.cancel();
+            return;
+        }
         PlayerTabOverlay self = (PlayerTabOverlay) (Object) this;
         PlayerTabOverlayAccess access = (PlayerTabOverlayAccess) self;
         TabList.render(g, Minecraft.getInstance().font, width, access.parley$players(), self::getNameForDisplay,

@@ -5,6 +5,7 @@ import dev.parley.chat.ChatAccess;
 import dev.parley.chat.ChatKeys;
 import dev.parley.chat.DmTabs;
 import dev.parley.chat.Replacements;
+import dev.parley.ui.ChannelPalette;
 import dev.parley.ui.ChatApp;
 import dev.parley.ui.ChatFrame;
 import dev.parley.ui.ChatPeek;
@@ -72,14 +73,19 @@ public abstract class ChatScreenMixin extends Screen {
         // the app's columns in its frame: the whole screen, or a window
         int fx = ChatFrame.x, fy = ChatFrame.y, fw = ChatFrame.w, fh = ChatFrame.h;
         ChatFrame.background(g);
+        // the mouse on a card or under the palette: the columns below see none, nothing there lights up
+        boolean covered = ChannelPalette.isOpen() || UserCards.covers(mx, my);
+        int lx = covered ? -10000 : mx - fx, ly = covered ? -10000 : my - fy;
         g.pose().pushPose();
         g.pose().translate(fx, fy, 0);
-        ChatApp.render(g, font, fw, fh, mx - fx, my - fy);
-        ChatTabBar.render(g, font, fh, mx - fx, my - fy);
-        MembersPanel.render(g, font, fw, fh, mx - fx, my - fy);
+        ChatApp.render(g, font, fw, fh, lx, ly);
+        ChatTabBar.render(g, font, fh, lx, ly);
+        MembersPanel.render(g, font, fw, fh, lx, ly);
         g.pose().popPose();
         UserCards.render(g, font, width, height, mx, my);
+        UserCards.renderCompact(g, font, mx, my);
         PopupMenu.render(g, font, mx, my);
+        ChannelPalette.render(g, font, mx, my);
     }
 
     @Inject(method = "render", at = @At("TAIL"))
@@ -95,7 +101,8 @@ public abstract class ChatScreenMixin extends Screen {
     private void parley$clickTab(double mx, double my, int button, CallbackInfoReturnable<Boolean> cir) {
         // an open menu first: it may lie over any panel
         double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
-        if (PopupMenu.click(mx, my) || UserCards.click(mx, my, button) || ChatApp.click((ChatScreen) (Object) this, input, lx, ly, button) || ChatTabBar.click(font, ChatFrame.h, lx, ly, button)
+        // the palette over everything: a click anywhere is its own
+        if (ChannelPalette.click(mx, my, button) || PopupMenu.click(mx, my) || UserCards.click(mx, my, button) || ChatApp.click((ChatScreen) (Object) this, input, lx, ly, button) || ChatTabBar.click(font, ChatFrame.h, lx, ly, button)
                 || MembersPanel.click(ChatFrame.w, ChatFrame.h, lx, ly, button)) {
             cir.setReturnValue(true);
             return;
@@ -114,7 +121,7 @@ public abstract class ChatScreenMixin extends Screen {
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void parley$scrollPanels(double mx, double my, double delta, CallbackInfoReturnable<Boolean> cir) {
         double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
-        if (UserCards.scroll(mx, my) || ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)
+        if (ChannelPalette.scroll(delta) || UserCards.scroll(mx, my) || ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)
                 || ChatApp.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)) cir.setReturnValue(true);
     }
 
@@ -123,6 +130,17 @@ public abstract class ChatScreenMixin extends Screen {
     private void parley$cycleTabs(int key, int scan, int mods, CallbackInfoReturnable<Boolean> cir) {
         // a character comes right after its own key press, never after another; KeyboardHandlerMixin drops it
         ChatKeys.swallowChar = false;
+        // Ctrl+Space: the palette, to go to a channel or a DM by typing; while open, every key is its own
+        if (key == GLFW.GLFW_KEY_SPACE && ChatKeys.ctrlOnly(mods) && ChatApp.focused()) {
+            ChannelPalette.toggle();
+            ChatKeys.swallowChar = true;
+            cir.setReturnValue(true);
+            return;
+        }
+        if (ChannelPalette.key(key, scan, mods)) {
+            cir.setReturnValue(true);
+            return;
+        }
         // a card's box has the keys; Esc closes the card before the chat
         if (UserCards.key(key, scan, mods)) {
             cir.setReturnValue(true);

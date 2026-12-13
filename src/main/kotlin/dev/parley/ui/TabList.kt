@@ -21,7 +21,8 @@ import net.minecraft.world.scores.Scoreboard
 /**
  * The player list (Tab) in Pane's look, in place of the game's: a flat panel, the server's header and footer, then
  * the players in sections (favorites, whom you DM, everyone else), each a face, the name as the server colors it,
- * your nick and notes for them, and the ping in ms in a column of its own. Shrunk to fit when the server is full.
+ * your nick and notes for them, and the ping in ms in a column of its own. Shrunk to fit when the server is full,
+ * then scrolled with the wheel while Tab is held; a click while it shows opens it as a screen ([TabListScreen]).
  */
 object TabList {
     @JvmStatic
@@ -67,11 +68,46 @@ object TabList {
 
     private class Cell(val info: PlayerInfo, val name: Component, val width: Int)
 
+    // ---- scrolled, and clicked once opened as a screen ([TabListScreen])
+
+    /** How far down the list is scrolled, in its own (scaled) pixels; how far it can go. */
+    private var scroll = 0
+    private var maxScroll = 0
+    private var lastFrame = 0L
+
+    /** The players drawn this frame, where they are on screen. */
+    private val cells = ArrayList<Pair<IntArray, String>>()
+
+    /** The panel as drawn this frame, on screen: a click outside it closes the screen. */
+    internal var panel = IntArray(4)
+        private set
+
+    /** Whether the list was drawn just now: Tab is held, or its screen is open. */
+    @JvmStatic
+    fun showing(): Boolean = on() && System.currentTimeMillis() - lastFrame < 150
+
+    /** The wheel, or a key, moves the list by [rows] (down for more than 0). */
+    @JvmStatic
+    fun scrollBy(rows: Double) {
+        scroll = (scroll + (rows * ROW * 3).toInt()).coerceIn(0, maxScroll)
+    }
+
+    internal fun scrollTo(top: Boolean) {
+        scroll = if (top) 0 else maxScroll
+    }
+
+    /** The player drawn at a screen point. */
+    internal fun playerAt(mx: Double, my: Double): String? =
+        cells.lastOrNull { (r, _) -> mx >= r[0] && mx < r[2] && my >= r[1] && my < r[3] }?.second
+
     /**
      * Draws the list, the screen [width] wide: [players] in the server's order (sorted already), [gameName] the
      * game's name for a player, [header] and [footer] the server's, [objective] a score shown by each name, if any.
+     * Shrunk to fit, down to a size still read; past that it scrolls in the panel. [mx], [my] the mouse on screen
+     * when the list is a screen ([interactive]): the player under it lit.
      */
     @JvmStatic
+    @JvmOverloads
     fun render(
         g: GuiGraphics,
         font: Font,
@@ -82,7 +118,15 @@ object TabList {
         footer: Component?,
         board: Scoreboard,
         objective: Objective?,
+        interactive: Boolean = false,
+        mx: Int = -1,
+        my: Int = -1,
     ) {
+        val now = System.currentTimeMillis()
+        // Tab let go and pressed again: from the top
+        if (now - lastFrame > 300) scroll = 0
+        lastFrame = now
+        this.cells.clear()
         val height = g.guiHeight()
         val cells = players.associateWith { info ->
             val n = name(info, gameName(info))
@@ -106,12 +150,13 @@ object TabList {
         var cols = 1
         var layoutH = 0
         var innerW = 0
+        var vh = 0
         var headerLines = emptyList<FormattedCharSequence>()
         var footerLines = emptyList<FormattedCharSequence>()
         for (s in SCALES) {
             scale = s
             val vw = (width / s).toInt() - MARGIN * 2
-            val vh = (height / s).toInt() - MARGIN * 2
+            vh = (height / s).toInt() - MARGIN * 2
             cols = ((vw - PAD * 2 + GAP) / (cellW + GAP)).coerceIn(1, maxOf(1, most))
             innerW = maxOf(cols * (cellW + GAP) - GAP, minOf(vw - PAD * 2, 200))
             headerLines = header?.let { font.split(it, innerW) }.orEmpty()
@@ -123,14 +168,35 @@ object TabList {
             if (layoutH <= vh) break
         }
 
+        // too many even at the smallest: the panel as tall as the screen, its rows scrolled; the way to it said
+        val overflow = layoutH > vh
+        val hint = when {
+            interactive -> "Click: profile · Right-click: menu · Esc: close"
+            overflow -> "Scroll for more · click to browse"
+            else -> null
+        }
+        val hintH = if (hint != null) HINT else 0
+        val panelH = minOf(layoutH + hintH, vh)
+        val viewH = panelH - hintH
+        maxScroll = maxOf(0, layoutH - viewH)
+        scroll = scroll.coerceIn(0, maxScroll)
+
         val panelW = innerW + PAD * 2
-        g.pose().pushPose()
-        g.pose().scale(scale, scale, 1f)
         val px = ((width / scale).toInt() - panelW) / 2
-        var y = MARGIN
-        Theme.panel(g, px, y, panelW, layoutH, Theme.ACCENT)
+        panel = intArrayOf((px * scale).toInt(), (MARGIN * scale).toInt(), ((px + panelW) * scale).toInt(), ((MARGIN + panelH) * scale).toInt())
+        val smx = mx / scale
+        val smy = my / scale
+
+        g.pose().pushPose()
+        // over the rest of the HUD (the scoreboard, other mods'), whatever is drawn after it
+        g.pose().translate(0f, 0f, Z)
+        g.pose().scale(scale, scale, 1f)
+        Theme.panel(g, px, MARGIN, panelW, panelH, Theme.ACCENT)
         val x = px + PAD
-        y += PAD
+        val top = MARGIN
+        val bottom = MARGIN + viewH
+        g.enableScissor(panel[0], panel[1], panel[2], (bottom * scale).toInt())
+        var y = MARGIN + PAD - scroll
 
         // the server's header, as it colors it
         for (line in headerLines) {
@@ -156,8 +222,14 @@ object TabList {
             for ((i, info) in group.players.withIndex()) {
                 val cx = x + (i % cols) * (cellW + GAP)
                 val cy = y + (i / cols) * ROW
+                if (cy + ROW <= top || cy >= bottom) continue
+                if (interactive && smx >= cx - 2 && smx < cx + cellW + 2 && smy >= cy && smy < cy + ROW && smy < bottom) {
+                    g.fill(cx - 2, cy, cx + cellW + 2, cy + ROW, Theme.HOVER)
+                }
                 val score = objective?.let { board.getOrCreatePlayerScore(info.profile.name, it).score }
                 drawCell(g, font, cells.getValue(info), cx, cy, cellW, pingW, score)
+                val r = intArrayOf(((cx - 2) * scale).toInt(), (maxOf(cy, top) * scale).toInt(), ((cx + cellW + 2) * scale).toInt(), (minOf(cy + ROW, bottom) * scale).toInt())
+                this.cells += r to info.profile.name
             }
             y += ((group.players.size + cols - 1) / cols) * ROW + 3
         }
@@ -170,6 +242,21 @@ object TabList {
                 g.drawString(font, line, x + (innerW - font.width(line)) / 2, y, Theme.TEXT, false)
                 y += 9
             }
+        }
+        g.disableScissor()
+
+        // scrolled: a bar on the right, its thumb where the view is
+        if (maxScroll > 0) {
+            val bx = px + panelW - 4
+            g.fill(bx, top + 2, bx + 2, bottom - 2, Theme.TRACK)
+            val track = viewH - 4
+            val thumb = maxOf(12, track * viewH / layoutH)
+            val ty = top + 2 + ((track - thumb) * scroll / maxScroll)
+            g.fill(bx, ty, bx + 2, ty + thumb, Theme.MUTED)
+        }
+        if (hint != null) {
+            g.fill(px, bottom, px + panelW, bottom + 1, Theme.TRACK)
+            Theme.big(g, font, hint, x.toFloat(), bottom + 3.5f, Theme.FAINT, 0.75f, false)
         }
         g.pose().popPose()
     }
@@ -212,6 +299,8 @@ object TabList {
     private const val SECTION = 13
     private const val PING_W = 24
     private const val SCORE_W = 20
+    private const val HINT = 12
+    private const val Z = 500f
     private const val MIN_CELL = 90
     private const val MAX_CELL = 170
 }

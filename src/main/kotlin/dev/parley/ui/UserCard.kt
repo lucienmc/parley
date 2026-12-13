@@ -1,6 +1,7 @@
 package dev.parley.ui
 
 import dev.pane.PixelIcon
+import dev.pane.PopupMenu
 import dev.pane.Slots
 import dev.pane.Theme
 import dev.parley.chat.DmTabs
@@ -25,7 +26,7 @@ import java.util.Optional
  * A player at a glance, as Discord's profile: what the server says of them (the text on their name, their rank,
  * their ping) and what you keep (your nick for them, a note, favorite, trusted or wary, muted). Three sizes: the
  * whole card, docked by the open chat ([open]); the same in a DM tab's side ([ProfileView] in [MembersPanel]); and
- * the small one on hovering a name ([compact]).
+ * the small one on hovering a name ([hovering]).
  */
 object UserCards {
     /** What there is to show of [name]. */
@@ -160,24 +161,86 @@ object UserCards {
     private const val COMPACT_MIN = 90
     private const val COMPACT_MAX = 160
 
+    /** Which way from the name its small card opens: under a name in the chat, left of a row in the members list. */
+    enum class Side { BELOW, LEFT }
+
+    /** The small card shown, by [anchor] (the name, on screen); [rect] where it was last drawn, [seen] when the mouse was last on either. */
+    private class Hover(val name: String, var anchor: IntArray, var side: Side) {
+        var rect: IntArray? = null
+        var seen = System.currentTimeMillis()
+    }
+
+    private var hover: Hover? = null
+
+    /** How long the small card waits for the mouse to cross from its name onto it. */
+    private const val HOVER_GRACE_MS = 200L
+
+    private fun IntArray.has(mx: Double, my: Double) = mx >= this[0] && mx < this[2] && my >= this[1] && my < this[3]
+
     /**
-     * The small card by the mouse at [mx], [my]: the face and its online dot, the name, your marks, ping as bars;
-     * under it the real name when you gave them a nick, and your note.
+     * The mouse is on [name], drawn at [x0], [y0] to [x1], [y1] on screen: their small card opens by it, on [side],
+     * and stays while the mouse is on the name or the card. Called each frame the mouse is there.
      */
-    fun compact(g: GuiGraphics, font: Font, name: String, mx: Int, my: Int) {
-        val f = Facts(name)
+    @JvmStatic
+    fun hovering(name: String, x0: Int, y0: Int, x1: Int, y1: Int, side: Side) {
+        val anchor = intArrayOf(x0, y0, x1, y1)
+        val h = hover
+        if (h != null && h.name.equals(name, ignoreCase = true)) {
+            h.anchor = anchor
+            h.side = side
+            h.seen = System.currentTimeMillis()
+        } else {
+            hover = Hover(name, anchor, side)
+        }
+    }
+
+    private fun hoverRect(): IntArray? = hover?.rect
+
+    /**
+     * The small card, if a name is hovered: the face and its online dot, the name, your marks, ping as bars; under
+     * it the real name when you gave them a nick, and your note. On screen, over everything but menus.
+     */
+    @JvmStatic
+    fun renderCompact(g: GuiGraphics, font: Font, mx: Int, my: Int) {
+        val h = hover ?: return
+        val now = System.currentTimeMillis()
+        val rect = h.rect
+        if (h.anchor.has(mx.toDouble(), my.toDouble()) || (rect != null && rect.has(mx.toDouble(), my.toDouble()))) h.seen = now
+        // gone once the mouse left both; not under a menu, nor beside the same player's whole card
+        if (now - h.seen > HOVER_GRACE_MS || PopupMenu.isOpen() || card?.name.equals(h.name, ignoreCase = true)) {
+            hover = null
+            return
+        }
+        val f = Facts(h.name)
         val marks = marks(f)
-        val label = f.nick ?: name
+        val label = f.nick ?: h.name
         val w = (28 + font.width(label) + marks.size * 11 + 18).coerceIn(COMPACT_MIN, COMPACT_MAX)
         val note = f.note?.let { font.split(Component.literal(it), w - 14) }.orEmpty().take(2)
-        val h = 24 + note.size * 10 + (if (note.isNotEmpty()) 2 else 0)
+        val ch = 24 + note.size * 10 + (if (note.isNotEmpty()) 2 else 0)
         val win = Minecraft.getInstance().window
-        val x = (mx - w - 8).let { if (it < 2) mx + 12 else it }.coerceAtMost(win.guiScaledWidth - w - 2)
-        val y = (my - 8).coerceIn(2, maxOf(2, win.guiScaledHeight - h - 2))
+        val sw = win.guiScaledWidth
+        val sh = win.guiScaledHeight
+        val (ax0, ay0, ax1, ay1) = h.anchor
+        // touching the name, so the mouse goes from one to the other without leaving both
+        var x: Int
+        var y: Int
+        when (h.side) {
+            Side.BELOW -> {
+                x = ax0
+                y = if (ay1 + ch <= sh - 2) ay1 else ay0 - ch
+            }
+            Side.LEFT -> {
+                x = if (ax0 - w >= 2) ax0 - w else ax1
+                y = ay0
+            }
+        }
+        x = x.coerceIn(2, maxOf(2, sw - w - 2))
+        y = y.coerceIn(2, maxOf(2, sh - ch - 2))
+        h.rect = intArrayOf(x, y, x + w, y + ch)
         g.pose().pushPose()
         g.pose().translate(0f, 0f, 400f)
-        Theme.card(g, x, y, w, h, f.color)
-        Slots.face(g, name, x + 6, y + 4, 16)
+        Theme.card(g, x, y, w, ch, f.color)
+        Slots.face(g, h.name, x + 6, y + 4, 16)
         dot(g, x + 6, y + 4, 16, f.online)
         val textX = x + 28
         val shown = Theme.fit(font, label, w - 28 - 14 - marks.size * 11)
@@ -189,7 +252,7 @@ object UserCards {
             ix += 11
         }
         bars(g, x + w - 13, nameY, f.ping)
-        if (f.nick != null) Theme.big(g, font, name, textX.toFloat(), y + 15f, Theme.FAINT, 0.75f, false)
+        if (f.nick != null) Theme.big(g, font, h.name, textX.toFloat(), y + 15f, Theme.FAINT, 0.75f, false)
         var ny = y + 24
         for (line in note) {
             g.drawString(font, line, x + 8, ny, Theme.TIME, false)
@@ -232,6 +295,7 @@ object UserCards {
     @JvmStatic
     fun closed() {
         close()
+        hover = null
         side?.blur()
         side = null
     }
@@ -267,18 +331,29 @@ object UserCards {
     @JvmStatic
     fun click(mx: Double, my: Double, button: Int): Boolean {
         side?.let { if (!it.contains(mx, my)) it.blur() }
+        // the small card: a click opens the whole one
+        val small = hover
+        if (small != null && hoverRect()?.has(mx, my) == true) {
+            hover = null
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) open(small.name)
+            return true
+        }
         val c = card ?: return false
         if (c.contains(mx, my)) return c.click(mx, my, button)
         close()
         return false
     }
 
-    /** Whether the open card lies over a screen point: nothing under it hovered. */
-    fun covers(mx: Int, my: Int): Boolean = card?.contains(mx.toDouble(), my.toDouble()) == true
-
-    /** The wheel over the card does nothing else. */
+    /** Whether a card, the whole one or the small one, lies over a screen point: nothing under it hovered. */
     @JvmStatic
-    fun scroll(mx: Double, my: Double): Boolean = card?.contains(mx, my) == true
+    fun covers(mx: Int, my: Int): Boolean = covers(mx.toDouble(), my.toDouble())
+
+    private fun covers(mx: Double, my: Double): Boolean =
+        card?.contains(mx, my) == true || (hover != null && hoverRect()?.has(mx, my) == true)
+
+    /** The wheel over a card does nothing else. */
+    @JvmStatic
+    fun scroll(mx: Double, my: Double): Boolean = covers(mx, my)
 
     private fun typing(): ProfileView? = listOfNotNull(card, side).firstOrNull { it.typing() }
 

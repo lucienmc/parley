@@ -314,7 +314,9 @@ object MembersPanel {
             hoverName = name
             hoverSince = System.currentTimeMillis()
         }
-        if (name != null && System.currentTimeMillis() - hoverSince >= CARD_MS) UserCards.compact(g, font, name, x, my)
+        if (name != null && hovered != null && System.currentTimeMillis() - hoverSince >= CARD_MS) {
+            UserCards.hovering(name, ChatFrame.x + x, ChatFrame.y + hovered.y, ChatFrame.x + width, ChatFrame.y + hovered.y + hovered.h, UserCards.Side.LEFT)
+        }
     }
 
     /** A DM tab: the player's profile from the top, scrolled as the list is; folded, their face. */
@@ -439,20 +441,10 @@ object MembersPanel {
         val name = row.member.name
         when (button) {
             GLFW.GLFW_MOUSE_BUTTON_LEFT -> UserCards.open(name)
-            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(DmTabs.nick(name) ?: name, menu(name), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
+            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(DmTabs.nick(name) ?: name, PlayerMenu.menu(name), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
         }
         return true
     }
-
-    private fun menu(name: String): List<PopupMenu.Item> = listOf(
-        PlayerMenu.profile(name),
-        PlayerMenu.dm(name),
-        PlayerMenu.copyName(name),
-        PopupMenu.separator(),
-        PlayerMenu.favorite(name),
-        PlayerMenu.mute(name),
-        *PlayerMenu.extras(name),
-    )
 
     @JvmStatic
     fun scroll(width: Int, height: Int, mx: Double, my: Double, delta: Double): Boolean {

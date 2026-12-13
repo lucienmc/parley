@@ -380,10 +380,10 @@ object ChatTabBar {
     private fun badgeText(n: Int) = if (n > 99) "99+" else n.toString()
 
     /** As wide as its number, never narrower than tall: one digit sits in a round badge. */
-    private fun badgeWidth(font: Font, n: Int): Int = maxOf(BADGE_H, (font.width(badgeText(n)) * BADGE_SCALE).toInt() + 4)
+    internal fun badgeWidth(font: Font, n: Int): Int = maxOf(BADGE_H, (font.width(badgeText(n)) * BADGE_SCALE).toInt() + 4)
 
     /** A count as Discord shows it: white on a red pill, its ends rounded. */
-    private fun badge(g: GuiGraphics, font: Font, n: Int, x: Int, y: Int) {
+    internal fun badge(g: GuiGraphics, font: Font, n: Int, x: Int, y: Int) {
         val w = badgeWidth(font, n)
         g.pose().pushPose()
         g.pose().translate(0f, 0f, 50f)
