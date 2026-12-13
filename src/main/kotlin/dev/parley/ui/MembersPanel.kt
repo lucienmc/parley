@@ -401,6 +401,9 @@ object MembersPanel {
     fun scroll(width: Int, height: Int, mx: Double, my: Double, delta: Double): Boolean {
         val w = width(width)
         if (w == 0 || mx < width - w || my >= bottom(height)) return false
+        // a DM tab's profile: its note scrolls under the mouse, else the column
+        val tab = dmTab()
+        if (tab != null && w == PROFILE && UserCards.side(tab.name).scroll(mx + ChatFrame.x, my + ChatFrame.y, delta)) return true
         bar.by(-(delta * ROW * 2).toInt())
         return true
     }

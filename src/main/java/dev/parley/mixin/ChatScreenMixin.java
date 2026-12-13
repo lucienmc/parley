@@ -121,7 +121,7 @@ public abstract class ChatScreenMixin extends Screen {
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void parley$scrollPanels(double mx, double my, double delta, CallbackInfoReturnable<Boolean> cir) {
         double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
-        if (ChannelPalette.scroll(delta) || UserCards.scroll(mx, my) || ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)
+        if (ChannelPalette.scroll(delta) || UserCards.scroll(mx, my, delta) || ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)
                 || ChatApp.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)) cir.setReturnValue(true);
     }
 

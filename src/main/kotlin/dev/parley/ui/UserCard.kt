@@ -351,9 +351,12 @@ object UserCards {
     private fun covers(mx: Double, my: Double): Boolean =
         card?.contains(mx, my) == true || (hover != null && hoverRect()?.has(mx, my) == true)
 
-    /** The wheel over a card does nothing else. */
+    /** The wheel over a card: its note scrolls if under it; nothing under a card scrolls. */
     @JvmStatic
-    fun scroll(mx: Double, my: Double): Boolean = covers(mx, my)
+    fun scroll(mx: Double, my: Double, delta: Double): Boolean {
+        card?.scroll(mx, my, delta)
+        return covers(mx, my)
+    }
 
     private fun typing(): ProfileView? = listOfNotNull(card, side).firstOrNull { it.typing() }
 

@@ -65,6 +65,13 @@ class ProfileView(val name: String, private val mode: Mode) {
 
     fun typing(): Boolean = focused != null
 
+    /** The wheel at a screen point: the note scrolls if it is under it. True if it did. */
+    fun scroll(mx: Double, my: Double, delta: Double): Boolean {
+        if (!note.isMouseOver(mx, my)) return false
+        note.mouseScrolled(mx, my, delta)
+        return true
+    }
+
     private val pad get() = if (card) 8 else 5
 
     /** What the server box holds: tiles, rows, a faint line of the rest, the click's button. */
