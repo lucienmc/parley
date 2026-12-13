@@ -1,0 +1,8 @@
+.gradle/
+build/
+logs/
+run/
+.idea/
+*.iml
+.kotlin/
+java-src-backup.tar.gz

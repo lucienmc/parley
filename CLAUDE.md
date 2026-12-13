@@ -1,0 +1,20 @@
+# Parley
+
+The chat as a chat app: DM tabs, channels, filters, history, alerts, members. Fabric, Minecraft 1.20.1, Mojang
+mappings. New code in Kotlin (ktlint_official, `java`/`javax`/`kotlin` imports last); mixins stay Java in
+`dev.parley.mixin`, members prefixed `parley$`. No em dash in UI text, comments or commit messages.
+
+Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbAKCY2mgw
+
+- Needs only Pane (`../pane`, its own repo, taken in as `:pane` and bundled jar-in-jar).
+- **Parley knows no server.** A server is plugged in through `dev.parley.Parley`'s API (`ServerProfile`,
+  `Channel`s, listeners, menus, `defaults`); with none it falls back to `VanillaProfile`. skyblock.net's is in
+  `../skyblocknet-economy` (the glue's `SkyblockChat.kt`), which takes this folder in as its `:parley` project: a
+  change to the API is a change there too.
+- `build.gradle` names its plugins without versions: they are in `settings.gradle`, used only when Parley is the root.
+- Config `config/parley.json`, data `<game dir>/parley/`. Settings in Cloth Config (optional), exposed through
+  `ParleySettings.addTo` for hubs.
+
+```sh
+./gradlew build
+```
