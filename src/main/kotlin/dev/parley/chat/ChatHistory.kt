@@ -7,23 +7,19 @@ import dev.parley.ui.ChatApp
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.network.chat.Component
 import java.nio.file.Files
-import java.util.concurrent.Executors
+import java.nio.file.Path
 
 /**
- * The chat app's lines, kept between sessions per account (chat.json in the account's folder): the latest
- * [KEPT], with when each came, put back when the account is next on a server.
+ * The chat app's lines, kept between sessions per account in [History]'s file, all of them (or as many days as
+ * the settings keep): the latest [ChatApp]'s worth put back when the account is next on a server. Lines are
+ * written a few seconds after they come, together.
  */
 object ChatHistory {
-    private const val KEPT = 1_000
-    private const val FILE = "chat.json"
-    private const val SAVE_MS = 15_000L
+    /** How many are put back. */
+    private const val RESTORED = 2_000
+    private const val SAVE_MS = 5_000L
 
-    private class Saved(val json: String = "", val at: Long = 0, val reply: Boolean = false, val session: Long = 0)
-
-    private val GSON = Gson()
-    private val writer = Executors.newSingleThreadExecutor { Thread(it, "parley-chat-history").apply { isDaemon = true } }
-    private var loadedFor: String? = null
-    private var dirty = false
+    private val waiting = ArrayList<HistoryStore.ChatRow>()
     private var savedAt = 0L
 
     fun register() {
@@ -33,58 +29,52 @@ object ChatHistory {
         }
     }
 
-    /** A line was added: saved at the next turn. */
-    fun changed() {
-        dirty = true
-    }
-
-    /** The account's lines, oldest first, once per account: null if already given, or none known yet. */
-    fun load(): List<ChatApp.Msg>? {
-        val account = Parley.account ?: return null
-        if (account == loadedFor) return null
-        loadedFor = account
-        return try {
-            val file = Parley.accountDir().resolve(FILE)
-            if (!Files.exists(file)) return emptyList()
-            val saved: List<Saved> = GSON.fromJson(Files.readString(file), object : TypeToken<List<Saved>>() {}.type) ?: return emptyList()
-            saved.mapNotNull { s ->
-                val c = runCatching { Component.Serializer.fromJson(s.json) }.getOrNull() ?: return@mapNotNull null
-                ChatApp.Msg(c, null, s.at, s.reply, s.session)
-            }
-        } catch (e: Exception) {
-            Parley.LOG.warn("Could not read the chat history: {}", e.toString())
-            emptyList()
-        }
+    /** A line came: written with the next ones. */
+    fun add(m: ChatApp.Msg) {
+        waiting += HistoryStore.ChatRow(m.at, m.session, m.reply, Component.Serializer.toJson(m.component))
     }
 
     fun tick(now: Long) {
-        if (dirty && now - savedAt > SAVE_MS) save()
+        if (waiting.isNotEmpty() && now - savedAt > SAVE_MS) save()
     }
 
-    /** Writes the latest lines, off the game's thread. */
     fun save() {
-        if (!dirty || loadedFor == null || loadedFor != Parley.account) return
-        dirty = false
         savedAt = System.currentTimeMillis()
-        val lines = ChatApp.kept().takeLast(KEPT).map { Saved(Component.Serializer.toJson(it.component), it.at, it.reply, it.session) }
-        val file = Parley.accountDir().resolve(FILE)
-        val json = GSON.toJson(lines)
-        writer.execute {
-            try {
-                Files.createDirectories(file.parent)
-                val tmp = file.resolveSibling("$FILE.tmp")
-                Files.writeString(tmp, json)
-                Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-            } catch (e: Exception) {
-                Parley.LOG.warn("Could not save the chat history: {}", e.toString())
-            }
-        }
+        if (waiting.isEmpty()) return
+        val rows = ArrayList(waiting)
+        waiting.clear()
+        History.run { it.addChat(rows) }
     }
 
     /** The game closing: written now, before it does. */
     fun saveNow() {
         save()
-        writer.shutdown()
-        writer.awaitTermination(3, java.util.concurrent.TimeUnit.SECONDS)
+        History.close()
+    }
+
+    /** The account's latest lines, before those of this session, as soon as the file is open. */
+    fun restore() = History.use({ it.lastChat(RESTORED) }) { rows ->
+        ChatApp.restore(
+            rows.mapNotNull { r ->
+                val c = runCatching { Component.Serializer.fromJson(r.json) }.getOrNull() ?: return@mapNotNull null
+                ChatApp.Msg(c, null, r.time, r.reply, r.session)
+            },
+        )
+    }
+
+    private class Saved(val json: String = "", val at: Long = 0, val reply: Boolean = false, val session: Long = 0)
+
+    /** chat.json, where the latest lines were kept before: read into the file once, then gone. On the file's thread. */
+    internal fun importOld(dir: Path, store: HistoryStore) {
+        val file = dir.resolve("chat.json")
+        if (!Files.exists(file)) return
+        try {
+            val saved: List<Saved> = Gson().fromJson(Files.readString(file), object : TypeToken<List<Saved>>() {}.type) ?: emptyList()
+            store.addChat(saved.map { HistoryStore.ChatRow(it.at, it.session, it.reply, it.json) })
+            Files.delete(file)
+            Parley.LOG.info("Chat history: {} lines from chat.json taken in", saved.size)
+        } catch (e: Exception) {
+            Parley.LOG.warn("Could not take in chat.json: {}", e.toString())
+        }
     }
 }

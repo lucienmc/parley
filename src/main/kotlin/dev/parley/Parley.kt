@@ -7,7 +7,7 @@ import dev.parley.chat.ChatHistory
 import dev.parley.chat.Speakers
 import dev.parley.chat.ChatLine
 import dev.parley.chat.DmAlerts
-import dev.parley.chat.DmHistory
+import dev.parley.chat.History
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Players
 import dev.parley.chat.Replacements
@@ -151,7 +151,7 @@ object Parley : ClientModInitializer {
         HudRenderCallback.EVENT.register(ChatTabBar::renderHud)
         ClientTickEvents.END_CLIENT_TICK.register { mc ->
             mc.player?.let { account = it.uuid.toString() }
-            DmHistory.tick()
+            History.tick()
             DmAlerts.tick()
             Players.tick(mc)
             // the preset we are on finds which of its network's servers we are on

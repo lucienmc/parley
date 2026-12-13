@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component
 /**
  * Chat tabs, one per player DMed. DMs live in their tab only, out of the chat's other
  * lines. While the chat is open on a tab, it shows that conversation, and what is typed goes to that player
- * with /msg. Conversations and open tabs are kept across sessions, see DmHistory.
+ * with /msg. Conversations and open tabs are kept across sessions, see History.
  */
 object DmTabs {
     /** A message as the chat was given it, to show again. A record, for the chat's mixin. */
@@ -254,7 +254,7 @@ object DmTabs {
         }
         tab.messages.addLast(Stored(message, addedTime, tag))
         if (tab.messages.size > KEPT) tab.messages.removeFirst()
-        DmHistory.save(tab.name, Component.Serializer.toJson(message))
+        History.save(tab.name, Component.Serializer.toJson(message))
         DmFeed.add(tab.name, message)
         // what you sent yourself isn't news
         if (line.type == ChatLine.Type.SENT) return
@@ -274,9 +274,9 @@ object DmTabs {
     private fun open(name: String): Tab {
         val tab = Tab(name)
         tabs += tab
-        DmHistory.setOpen(name, true)
+        History.setOpen(name, true)
         // asked before anything new is saved to it, so it holds only what came before
-        DmHistory.history(name, KEPT) { rows ->
+        History.history(name, KEPT) { rows ->
             val now = Minecraft.getInstance().gui.guiTicks
             val earlier = rows.mapNotNull { row ->
                 // null for a line this version can't read
@@ -450,7 +450,7 @@ object DmTabs {
         if (tab.isCustom || isFavorite(tab)) return
         tabs -= tab
         // its conversation stays in the file, back when the tab opens again
-        DmHistory.setOpen(tab.name, false)
+        History.setOpen(tab.name, false)
         if (selected === tab) select(null)
     }
 

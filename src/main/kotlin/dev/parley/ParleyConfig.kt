@@ -126,6 +126,9 @@ class ParleyConfig {
     /** The Spam channel's unread count as a red badge; off, a dim number. */
     var spamBadge = false
 
+    /** How many days the chat's lines are kept on disk; 0 for always. DMs are kept always. */
+    var chatKeepDays = 0
+
     /** The built-in channels' colors, by [dev.parley.ui.ChannelColors]' names; empty for their own look. */
     var globalColor = ""
 

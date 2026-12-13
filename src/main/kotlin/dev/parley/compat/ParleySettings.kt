@@ -12,11 +12,13 @@ import dev.parley.ParleyConfig.ChatFilter
 import dev.parley.ParleyConfig.ChatTab
 import dev.parley.ParleyConfig.DmAlerts
 import dev.parley.chat.ChatFilters
+import dev.parley.chat.History
 import dev.parley.chat.Replacements
 import dev.parley.chat.Storage
 import dev.parley.server.PresetProfile
 import dev.parley.server.Presets
 import dev.parley.ui.ChannelColors
+import dev.parley.ui.ChatApp
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
@@ -38,6 +40,12 @@ object ParleySettings {
     }
 
     private fun percent(v: Int) = "$v%"
+
+    private fun days(d: Int) = when (d) {
+        0 -> "Always"
+        365 -> "A year"
+        else -> "$d days"
+    }
 
     private fun open(path: Path) = Util.getPlatform().openFile(path.toFile())
 
@@ -95,15 +103,40 @@ object ParleySettings {
                         g.drawString(font, label, x, ry, Theme.MUTED, false)
                         g.drawString(font, value, x + 150, ry, Theme.TEXT, false)
                     }
-                    row("Chat lines (latest 1,000)", Storage.size(u.chat), y + 1)
-                    row("DMs (all, SQLite)", Storage.size(u.dms), y + 12)
-                    row("Everything, all accounts", Storage.size(u.total), y + 23)
+                    if (Parley.account == null) {
+                        row("This account", "join a server to see it", y + 1)
+                    } else {
+                        row("This account", Storage.size(u.file), y + 1)
+                        row("Kept", "%,d chat lines · %,d DMs".format(u.chat, u.dms), y + 12)
+                    }
+                    row("All accounts", Storage.size(u.total), y + 23)
                 }) {
-                    keywords = listOf("size", "storage", "logs", "history", "database", "disk")
+                    keywords = listOf("size", "storage", "logs", "history", "database", "sqlite", "disk")
+                }
+                choice("Keep chat lines", ParleyConfig::chatKeepDays, listOf(0, 365, 90, 30, 7)) {
+                    name = ::days
+                    description = "Older ones go when you next join. DMs are kept always"
+                    keywords = listOf("logs", "history", "retention", "delete")
+                }
+                action("Delete chat lines", "Delete", {
+                    History.run { it.forget(Long.MAX_VALUE, dms = false) }
+                    ChatApp.clearHistory()
+                    Storage.stale()
+                }) {
+                    description = "This account's, all of them. DMs stay"
+                    confirm = true
+                }
+                action("Delete DMs too", "Delete", {
+                    History.run { it.forget(Long.MAX_VALUE, dms = true) }
+                    ChatApp.clearHistory()
+                    Storage.stale()
+                }) {
+                    description = "This account's chat lines and conversations, all of them. Open tabs stay"
+                    confirm = true
                 }
                 action("Where it's kept", "Open folder", { Util.getPlatform().openFile(Parley.dataRoot.toFile()) }) {
-                    description = "The game folder's parley/: a folder per account, chat.json and dms.db in each"
-                    keywords = listOf("logs", "history", "database")
+                    description = "The game folder's parley/: a folder per account, history.db (SQLite) in each"
+                    keywords = listOf("logs", "history", "database", "sqlite")
                 }
             }
         }

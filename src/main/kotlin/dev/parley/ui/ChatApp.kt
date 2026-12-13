@@ -117,17 +117,27 @@ object ChatApp {
     fun add(message: Component, tag: GuiMessageTag?) {
         // a chat-history mod's (Chat Patches) lines from before: ours are kept, with when they came
         if (tag != null && tag.logTag() == "Restored") return
-        if (Parley.active()) ChatHistory.load()?.let { earlier -> earlier.asReversed().forEach { all.addFirst(it) } }
         val now = System.currentTimeMillis()
         val m = Msg(message, tag, now, now - commandAt < REPLY_MS, session)
         all.addLast(m)
         autoTranslate(m)
         while (all.size > KEPT) all.removeFirst()
-        if (Parley.active()) ChatHistory.changed()
+        if (Parley.active()) ChatHistory.add(m)
     }
 
-    /** The lines kept, oldest first, for the history saved between sessions. */
-    fun kept(): List<Msg> = all.toList()
+    /** The history deleted: lines from before this session gone from the chat too. */
+    fun clearHistory() {
+        all.removeIf { it.session != session }
+        cacheKey = emptyList()
+    }
+
+    /** Lines from before this session, oldest first, put before this one's. */
+    fun restore(earlier: List<Msg>) {
+        for (m in earlier.asReversed()) {
+            if (all.size >= KEPT) break
+            all.addFirst(m)
+        }
+    }
 
     /** DMs on their way, made into messages once. */
     private val fromPending = java.util.WeakHashMap<DmTabs.Pending, Msg>()
