@@ -250,7 +250,7 @@ object ChatTabBar {
         g.pose().pushPose()
         // over the game's chat lines; with the app there are none, and what the chat draws later goes over it
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
-        g.fill(0, 0, SIDE, bottom, Theme.PANEL)
+        g.fill(0, 0, SIDE, bottom, ChatFrame.background())
         g.fill(0, 0, SIDE, bottom, SIDE_SHADE)
         g.fill(0, 0, 2, bottom, Theme.ACCENT)
         ChatFrame.scissor(g, 0, 0, SIDE, bottom)

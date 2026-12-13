@@ -442,7 +442,7 @@ object ChatApp {
         val paneW = x1 - x0
         g.pose().pushPose()
         // the pane, and the input's field at its bottom, under the input the chat draws next
-        g.fill(x0, 0, x1, height, Theme.PANEL)
+        g.fill(x0, 0, x1, height, ChatFrame.background())
         g.fill(x0 + 6, height - 19, x1 - 6, height - 3, Theme.FIELD)
         g.fill(x0 + 6, height - 4, x1 - 6, height - 3, Theme.ACCENT)
         header(g, font, x0, x1, tab, mx, my)

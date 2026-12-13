@@ -100,6 +100,9 @@ class ParleyConfig {
 
     /** That window's size, in percent of the screen's: 40 to 100. */
     var chatWindowWidth = 70
+
+    /** How opaque the open chat's background is, in percent: lower to see more of the game through it. */
+    var chatOpacity = 88
     var chatWindowHeight = 75
 
     /** The open chat's messages, in percent of the game's text size: 50 to 200. */

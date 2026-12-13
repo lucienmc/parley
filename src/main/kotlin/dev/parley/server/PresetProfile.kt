@@ -4,9 +4,13 @@ import dev.parley.Parley
 import dev.parley.ServerProfile
 import dev.parley.chat.ChatLine
 import dev.parley.chat.Players
+import java.nio.file.Path
 
-/** A [ServerProfile] read from a file: what [preset] says, and nothing more. */
-class PresetProfile(val preset: ServerPreset) : ServerProfile {
+/**
+ * A [ServerProfile] read from a file: what [preset] says, and nothing more. [name] is its file's, [file] where it
+ * was read, [from] the mod that ships it, or null for the player's own.
+ */
+class PresetProfile(val preset: ServerPreset, val name: String = preset.name, val file: Path? = null, val from: String? = null) : ServerProfile {
     private val sent = compile(preset.chat.sent)
     private val dm = compile(preset.chat.dm)
     private val line = compile(preset.chat.line)

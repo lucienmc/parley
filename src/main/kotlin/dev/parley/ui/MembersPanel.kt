@@ -190,7 +190,7 @@ object MembersPanel {
         val hovered = if (PopupMenu.isOpen()) null else at(entries, x, wide, height, mx.toDouble(), my.toDouble())
         g.pose().pushPose()
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
-        g.fill(x, 0, width, bottom, Theme.PANEL)
+        g.fill(x, 0, width, bottom, ChatFrame.background())
         g.fill(x, 0, width, bottom, ChatTabBar.SIDE_SHADE)
         val box = find
         if (wide && box != null) {

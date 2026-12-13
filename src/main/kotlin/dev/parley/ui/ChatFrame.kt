@@ -21,6 +21,10 @@ object ChatFrame {
     @JvmStatic
     fun windowed(): Boolean = ChatApp.focused() && Parley.config.chatWindow
 
+    /** The open chat's background: [Theme.PANEL] as opaque as the settings say. */
+    @JvmStatic
+    fun background(): Int = Theme.alpha(Theme.PANEL, 255 * Parley.config.chatOpacity.coerceIn(0, 100) / 100)
+
     /** Each frame, from the screen's size. */
     @JvmStatic
     fun update(width: Int, height: Int) {

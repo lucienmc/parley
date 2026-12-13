@@ -13,8 +13,14 @@ import dev.parley.ParleyConfig.ChatTab
 import dev.parley.ParleyConfig.DmAlerts
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.Replacements
+import dev.parley.server.PresetProfile
+import dev.parley.server.Presets
 import dev.parley.ui.ChannelColors
+import net.minecraft.Util
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
+import java.nio.file.Files
+import java.nio.file.Path
 
 /** Parley's settings, in Pane's settings kit: a screen of their own ([create]), or pages in a hub's ([settings]). */
 object ParleySettings {
@@ -31,6 +37,8 @@ object ParleySettings {
     }
 
     private fun percent(v: Int) = "$v%"
+
+    private fun open(path: Path) = Util.getPlatform().openFile(path.toFile())
 
     private fun regexCheck(s: String): String? = ChatFilters.invalid(s)?.let { "Not a valid regex: $it" }
 
@@ -94,6 +102,12 @@ object ParleySettings {
                     format = ::percent
                     description = "Of the screen's height"
                     shownIf = { Parley.config.chatWindow }
+                }
+                slider("Background opacity", ParleyConfig::chatOpacity, 0..100) {
+                    step = 5
+                    format = ::percent
+                    description = "Lower to see more of the game through the open chat"
+                    keywords = listOf("transparency", "see-through", "alpha")
                 }
                 slider("Text size", ParleyConfig::textSize, 50..200) {
                     step = 5
@@ -224,6 +238,47 @@ object ParleySettings {
                     noun = "replacement"
                     hint = "regex" + Replacements.ARROW + "replacement"
                     check = { if (it.isBlank()) null else Replacements.invalid(it) }
+                }
+            }
+        }
+
+        page("Servers", PixelIcon.SERVERS) {
+            section("Here") {
+                custom("", 12, { g, x, y, _ ->
+                    val font = Minecraft.getInstance().font
+                    val here = Parley.profile() as? PresetProfile
+                    val text = when {
+                        Minecraft.getInstance().currentServer == null -> "Not on a server"
+                        here == null -> "No preset for this server: the game's own chat format"
+                        else -> "${here.preset.name.ifBlank { here.name }}, " + (here.from?.let { "from $it" } ?: "your own")
+                    }
+                    g.drawString(font, text, x, y + 2, if (here != null) Theme.TEXT else Theme.MUTED, false)
+                })
+            }
+            section("Presets") {
+                for (p in Presets.all) {
+                    val title = p.preset.name.ifBlank { p.name }
+                    val where = p.preset.addresses.joinToString().ifBlank { "no address" }
+                    if (p.from == null) {
+                        action(title, "Open", { p.file?.let(::open) }) { description = "Yours · $where" }
+                    } else {
+                        action(title, "Edit a copy", { Presets.copyToEdit(p)?.let(::open) }) {
+                            description = "From ${p.from} · $where. A copy in your folder takes its place, once read again"
+                        }
+                    }
+                }
+                action("Your presets", "Open folder", {
+                    runCatching { Files.createDirectories(Presets.userDir) }
+                    open(Presets.userDir)
+                }) {
+                    description = "config/parley/servers: a server's chat as a JSON file, chat formats, commands, channels, filters"
+                    keywords = listOf("json", "preset", "folder")
+                }
+                action("Read them again", "Reload", {
+                    Presets.load()
+                    Parley.reload()
+                }) {
+                    description = "After editing one: the chat reads its lines with the new formats at once"
                 }
             }
         }
