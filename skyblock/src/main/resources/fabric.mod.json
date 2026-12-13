@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "parley-skyblock",
+  "version": "${version}",
+  "name": "Parley for skyblock.net",
+  "description": "Parley on skyblock.net: its chat and DMs read right, /r for replies, Local chat, its spam (votes, raffles, arena news) filtered, its words kept by translations.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      {
+        "adapter": "kotlin",
+        "value": "dev.parley.skyblock.SkyblockNet"
+      }
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": "~1.20.1",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=1.14.2+kotlin.2.4.21",
+    "parley": "*",
+    "java": ">=17"
+  }
+}

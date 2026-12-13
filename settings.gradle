@@ -14,3 +14,7 @@ rootProject.name = 'parley'
 
 include 'pane'
 project(':pane').projectDir = file('../pane')
+
+// skyblock.net's chat, a mod of its own (the same project name in skyblocknet-economy)
+include 'parley-skyblock'
+project(':parley-skyblock').projectDir = file('skyblock')
