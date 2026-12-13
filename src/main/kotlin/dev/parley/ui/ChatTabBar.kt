@@ -1,6 +1,7 @@
 package dev.parley.ui
 
 import dev.pane.Ask
+import dev.pane.PixelIcon
 import dev.pane.PopupMenu
 import dev.pane.Slots
 import dev.pane.Theme
@@ -30,6 +31,9 @@ object ChatTabBar {
     private const val ROW = 12
     private const val SECTION = 13
     private const val TITLE = 16
+
+    /** The settings gear's width, at the title's right. */
+    private const val GEAR = 16
     private const val FACE = 8
     private const val STAR = "★"
     private const val GLOBAL = "Global"
@@ -253,7 +257,10 @@ object ChatTabBar {
         for (e in entries) {
             when (e) {
                 is Title -> {
-                    g.drawString(font, Theme.fit(font, e.text, SIDE - 12), 8, e.y + 3, Theme.TEXT, false)
+                    g.drawString(font, Theme.fit(font, e.text, SIDE - 24), 8, e.y + 3, Theme.TEXT, false)
+                    // Parley's settings, by the server's name
+                    val over = mx >= SIDE - GEAR && mx < SIDE && my >= e.y && my < e.y + TITLE - 3
+                    PixelIcon.SETTINGS.draw(g, SIDE - 13, e.y + 2, 1, if (over) Theme.TEXT else Theme.FAINT)
                     g.fill(0, e.y + TITLE - 3, SIDE, e.y + TITLE - 2, Theme.TRACK)
                 }
                 is Section -> {
@@ -394,6 +401,13 @@ object ChatTabBar {
         if (!shown() || mx >= SIDE || my >= bottom(height)) return false
         // in the sidebar: never a click on what is under it
         val entries = placed(height)
+        // the gear by the server's name: Parley's settings
+        val title = entries.firstOrNull { it is Title && my >= it.y && my < it.y + it.h }
+        if (title != null && mx >= SIDE - GEAR && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            val mc = Minecraft.getInstance()
+            mc.setScreen(Parley.settings(mc.screen))
+            return true
+        }
         // the + by CHANNELS: a new one
         val section = entries.firstOrNull { it is Section && it.add && my >= it.y && my < it.y + it.h }
         if (section != null && mx >= SIDE - 14 && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
