@@ -74,7 +74,8 @@ object MembersPanel {
     /** As wide as the room right of the chat allows: names, faces only, or nothing. */
     @JvmStatic
     fun width(screen: Int): Int {
-        if (!shown()) return 0
+        // in the game's look, the player list (Tab) is the list
+        if (!shown() || ChatFrame.inGame()) return 0
         // the chat app's pane keeps a readable width; the game's chat its own
         val chatRight = if (ChatApp.focused()) ChatTabBar.sideWidth() + 240 else ChatTabBar.chatShift() + 8 + Mth.ceil(Game.chatWidth() * Game.chatScale())
         val room = screen - chatRight - 4

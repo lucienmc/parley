@@ -188,6 +188,9 @@ object Game {
     fun chatScale(): Double = mc.options.chatScale().get()
     *///?}
 
+    /** The open chat's height in pixels, unscaled. */
+    fun chatHeight(): Int = net.minecraft.client.gui.components.ChatComponent.getHeight(mc.options.chatHeightFocused().get())
+
     // ---- text
 
     //? if <1.20.5 {

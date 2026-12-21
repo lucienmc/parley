@@ -36,7 +36,7 @@ public abstract class CommandSuggestionsMixin {
     /** Vanilla anchors the list just over its own input's place: over the chat app's field, which is higher, instead. */
     @Inject(method = "showSuggestions", at = @At("TAIL"))
     private void parley$liftList(boolean narrate, CallbackInfo ci) {
-        if (!(screen instanceof ChatScreen) || suggestions == null || !ChatApp.focused()) return;
+        if (!(screen instanceof ChatScreen) || suggestions == null || !ChatApp.ownInput()) return;
         Rect2i rect = ((SuggestionsListAccess) (Object) suggestions).parley$rect();
         // and in a window, up to its bottom
         rect.setY(rect.getY() - ChatApp.SUGGESTIONS_LIFT - (screen.height - ChatFrame.y - ChatFrame.h));

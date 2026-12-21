@@ -52,7 +52,8 @@ import java.util.Optional
  * Focused (the chat open): between the sidebar and the members list, the open channel's messages as Discord
  * shows them: a player's messages in a row under one header, with their face, their name in their rank's
  * color and the time; links and hover text work as in the chat. Ctrl+F searches the channel: what is typed
- * in the input is the search until Esc.
+ * in the input is the search until Esc. In the game's look ([ChatFrame.inGame]) the lines are the closed chat's, as the
+ * server wrote them, in the same place.
  *
  * Unfocused (playing): a compact feed where the chat is, each player's line with their face, fading as the
  * chat's lines do.
@@ -283,7 +284,9 @@ object ChatApp {
     private const val SEARCH_W = 110
     private const val FACE = 16
     private const val INDENT = 6 + FACE + 6
-    private const val LINE = 10
+
+    /** A line's height: in the game's look, the game's own. */
+    private val LINE get() = if (ChatFrame.inGame()) feedLine() else 10
     private const val GROUP_GAP = 6
     private const val GROUP_MS = 5 * 60_000L
 
@@ -309,12 +312,18 @@ object ChatApp {
         val compact: Boolean = false,
         /** Where its text starts, from the pane's left. */
         val textX: Int = INDENT,
+        /** The game's look: the whole line as the closed chat has it, only a face before it. */
+        val flat: Boolean = false,
+        /** In the game's look, one more of the same player's in a DM: no face nor name again. */
+        val more: Boolean = false,
     ) {
+        private val lineHeight = LINE
         val top = if (divider) DIVIDER_H else 0
 
         /** Where its own area starts, under its divider and a group's gap. */
-        val gap = if (header && !compact) GROUP_GAP else 0
-        val height = top + (if (header && !compact) GROUP_GAP + 12 else 0) + lines.size * LINE + 1 + (if (compact) 1 else 0)
+        val gap = if (header && !compact) GROUP_GAP else if (more) 1 else if (flat) feedGap() else 0
+        val height = top + (if (header && !compact) GROUP_GAP + 12 else 0) + lines.size * lineHeight +
+            (if (flat) gap else if (compact) 2 else 1)
 
         /** Its parts as text: the name if it shows (0), then each line (1 on). */
         val parts: List<String> by lazy { listOf(if (header) name ?: "" else "") + lines.map(::plainOf) }
@@ -401,7 +410,7 @@ object ChatApp {
         val key = listOf(
             tab, all.size, all.lastOrNull(), tab?.messages()?.lastOrNull(), DmTabs.pendingVersion, query, width, searching,
             Translate.version, translatedVersion, Parley.config.muted.hashCode(), Parley.config.muteMode, revealed.size,
-            Parley.config.messageLayout,
+            Parley.config.messageLayout, ChatFrame.inGame(), LINE,
         )
         if (key == cacheKey) return cache
         // a muted player's messages: kept, and hidden if the settings say so
@@ -416,6 +425,27 @@ object ChatApp {
             val grouped = sender != null && prev != null && prev.sender.equals(sender, ignoreCase = true) &&
                 m.at - prev.at < GROUP_MS && !searching && !divider
             val obscured = mutedMsg(m) && m !in revealed
+            if (ChatFrame.inGame()) {
+                val textX = feedIndent(m)
+                // a DM's tab says who it is with: a name before the first of a run, no arrows
+                val direct = sender != null && tab != null && !tab.isCustom
+                val mine = m.line?.type == ChatLine.Type.SENT
+                val said = when {
+                    !direct -> feedLine(m)
+                    grouped -> body(m)
+                    else -> {
+                        val name = if (mine) Component.literal(YOU).withStyle(ChatFormatting.GRAY) else NameColors.text(sender!!, DmTabs.nick(sender) ?: sender, m.component)
+                        Component.empty().append(name).append(Component.literal(": ").withStyle(ChatFormatting.GRAY)).append(body(m))
+                    }
+                }
+                val line = if (obscured) MUTED_LINE else times(Links.mark(said), times)
+                val lines = font.split(line, width - textX - COMPACT_PAD).toMutableList()
+                if (shownTranslated(m) && !obscured) lines += font.split(translation(m), width - textX - COMPACT_PAD)
+                val label = sender?.let { if (mine && direct) YOU else if (m.dm && !mine) DmTabs.nick(it) ?: it else it }
+                out += Block(m, false, lines, divider, label, obscured, compact = true, textX = textX, flat = true, more = direct && grouped)
+                prev = m
+                continue
+            }
             val body = if (obscured) MUTED_LINE else times(Links.mark(if (sender != null) body(m) else m.component), times)
             val label = sender?.let { if (it.equals(Minecraft.getInstance().user.name, ignoreCase = true)) it else DmTabs.nick(it) ?: it }
             // one line each: the text after the time, the face and the name, wrapped lines under its start
@@ -452,7 +482,7 @@ object ChatApp {
     }
 
     /**
-     * A DM as a compact line: "Bob ✉ hi" received, "✉ Bob: hi" sent, the name in its color (or nick), without the
+     * A DM as a compact line: "Bob ✉ hi" received, "→ Bob: hi" sent (your face is before it), the name in its color (or nick), without the
      * server's "[Bob -> me] ".
      */
     private fun dmLine(m: Msg): Component {
@@ -462,7 +492,7 @@ object ChatApp {
         val who = NameColors.text(name, DmTabs.nick(name) ?: name, m.component)
         val mark = Component.literal(" ✉ ").withStyle { it.withColor(Theme.PURPLE and 0xFFFFFF) }
         return if (line.type == ChatLine.Type.SENT) {
-            Component.empty().append(Component.literal("✉ you → ").withStyle { it.withColor(Theme.PURPLE and 0xFFFFFF) }).append(who)
+            Component.empty().append(Component.literal("→ ").withStyle { it.withColor(Theme.PURPLE and 0xFFFFFF) }).append(who)
                 .append(Component.literal(": ").withStyle(ChatFormatting.GRAY)).append(body)
         } else {
             Component.empty().append(who).append(mark).append(body)
@@ -538,11 +568,16 @@ object ChatApp {
         return out
     }
 
-    private fun left(): Int = ChatTabBar.sideWidth() + 1
+    private fun left(): Int = ChatTabBar.sideWidth().let { if (it > 0) it + 1 else 0 }
 
     private fun right(width: Int): Int = width - MembersPanel.width(width).let { if (it > 0) it + 1 else 0 }
 
-    private fun bottom(height: Int) = height - FIELD
+    /** Where the messages end: over the input's field; in the game's look over the hotbar, as the closed chat's. */
+    private fun bottom(height: Int) = height - if (ChatFrame.inGame()) CHAT_BOTTOM else FIELD
+
+    /** Whether the open chat's input is in the app's own field, not where the game has it. */
+    @JvmStatic
+    fun ownInput(): Boolean = focused() && !ChatFrame.gameLook()
 
     private var moved = false
 
@@ -553,7 +588,7 @@ object ChatApp {
     @JvmStatic
     fun layout(width: Int, height: Int, input: EditBox) {
         ChatFrame.update(width, height)
-        if (focused()) {
+        if (ownInput()) {
             // on the screen: the input is the game's widget, drawn and clicked where it is
             input.x = ChatFrame.x + left() + 12
             input.y = ChatFrame.y + ChatFrame.h - 15
@@ -590,14 +625,24 @@ object ChatApp {
         val paneW = x1 - x0
         g.pose().pushPose()
         // the pane, and the input's field at its bottom, under the input the chat draws next
-        g.fill(x0, 0, x1, height, ChatFrame.background())
-        // the input's box as the header's are: the channel's color under it while it has the keys
-        g.fill(x0 + 6, height - 19, x1 - 6, height - 3, Theme.FIELD)
-        if (input?.isFocused != false) g.fill(x0 + 6, height - 4, x1 - 6, height - 3, ChatFrame.color())
+        val game = ChatFrame.inGame()
+        if (game) {
+            g.fill(x0, HEADER, x1, bottom, ChatFrame.gameBack())
+            // out of Global, the whole of it in the channel's color, as its lines are in the closed chat
+            if (tab != null) {
+                g.fill(x0, HEADER, x1, bottom, Theme.alpha(ChatFrame.color(), 0x14))
+                g.fill(x0, HEADER, x0 + 2, bottom, ChatFrame.color())
+            }
+        } else {
+            g.fill(x0, 0, x1, height, ChatFrame.background())
+            // the input's box as the header's are: the channel's color under it while it has the keys
+            g.fill(x0 + 6, height - 19, x1 - 6, height - 3, Theme.FIELD)
+            if (input?.isFocused != false) g.fill(x0 + 6, height - 4, x1 - 6, height - 3, ChatFrame.color())
+        }
         header(g, font, x0, x1, tab, mx, my)
 
         // the messages at the text size: the pane's bottom left stays, the rest laid out as if it were bigger or smaller
-        textScale = Parley.config.textSize.coerceIn(50, 200) / 100f
+        textScale = if (game) feedScale() else Parley.config.textSize.coerceIn(50, 200) / 100f
         originX = x0
         originY = bottom
         val top = (bottom - (bottom - HEADER) / textScale).toInt()
@@ -625,7 +670,10 @@ object ChatApp {
             // the message under its divider
             val y = y + b.top
             var ly = y
-            if (b.compact) {
+            if (b.flat) {
+                ly += b.gap
+                flat(g, font, b, x0, ly)
+            } else if (b.compact) {
                 // one line each: the time, then the face and name before the text, on its first line
                 Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), x0 + 6f, ly + 1.5f, Theme.FAINT, 0.75f, false)
                 val sender = m.sender
@@ -682,10 +730,19 @@ object ChatApp {
             }
             for ((i, seq) in b.lines.withIndex()) {
                 val text = b.parts[i + 1]
-                highlight(g, font, m, i + 1, text, x0 + b.textX, ly)
-                g.drawString(font, seq, x0 + b.textX, ly, Theme.TEXT, false)
+                val ty = if (b.flat) ly + (LINE - 8) / 2 else ly
+                highlight(g, font, m, i + 1, text, x0 + b.textX, ty)
+                g.drawString(font, seq, x0 + b.textX, ty, Theme.TEXT, b.flat)
                 drawn += Drawn(m, seq, x0 + b.textX, ly, i + 1, text)
                 ly += LINE
+            }
+            // when it was said, at its end, only while the mouse is on it: the game's chat has no times
+            if (b.flat && hoveredBlock && !PopupMenu.isOpen()) {
+                val time = TIME.format(Instant.ofEpochMilli(m.at))
+                val tw = (font.width(time) * 0.75f).toInt() + 6
+                val ty = y + b.gap
+                g.fill(right - tw, ty, right, ty + LINE, Theme.TOOLTIP)
+                Theme.big(g, font, time, right - tw + 3f, ty + (LINE - 6) / 2f, Theme.MUTED, 0.75f, false)
             }
         }
         g.pose().popPose()
@@ -694,6 +751,7 @@ object ChatApp {
             g.drawString(font, empty, x0 + (paneW - font.width(empty)) / 2, (HEADER + bottom) / 2, Theme.FAINT, false)
         }
         g.disableScissor()
+        if (game) peek(g, font, mx, my) else peekBox = null
         prompts(g, font, x0, x1, mx, my)
         drag(font, mx, my, bottom)
         // scrolled up: the way back down
@@ -701,8 +759,8 @@ object ChatApp {
             val text = "▼ Newer messages"
             val w = font.width(text) + 8
             val bx = x1 - w - 6
-            g.fill(bx, bottom - 14, bx + w, bottom - 2, Theme.ACCENT)
-            g.drawString(font, text, bx + 4, bottom - 12, Theme.TEXT, false)
+            g.fill(bx, bottom - 14, bx + w, bottom - 2, if (game) Theme.TOOLTIP else Theme.ACCENT)
+            g.drawString(font, text, bx + 4, bottom - 12, if (game) Theme.YELLOW else Theme.TEXT, game)
         }
         g.pose().popPose()
         if (!PopupMenu.isOpen()) {
@@ -724,6 +782,27 @@ object ChatApp {
                 }
             }
         }
+    }
+
+    /** The game's look, a message's own beside its text: its channel's stripe, the sender's face, its name to hover and click. */
+    private fun flat(g: GuiGraphics, font: Font, b: Block, x0: Int, y: Int) {
+        val m = b.msg
+        // Global can have other channels' lines; another tab has its stripe already
+        if (DmTabs.selected() == null) feedEdge(m)?.let { g.fill(x0, y, x0 + 2, y + b.lines.size * LINE, it) }
+        if (b.more) return
+        val sender = m.sender ?: return
+        val fx = x0 + feedFace()
+        Slots.face(g, sender, fx, y + (LINE - 8) / 2, 8)
+        nameHits.add(fx, y, 8, LINE) { UserCards.open(sender) }
+        senders += intArrayOf(fx, y, fx + 8, y + LINE) to sender
+        val first = b.parts.getOrNull(1) ?: return
+        val label = b.name ?: return
+        val at = first.indexOf(label, ignoreCase = true)
+        if (at < 0 || b.obscured) return
+        val nx = x0 + b.textX + font.width(first.substring(0, at))
+        val nw = font.width(first.substring(at, at + label.length))
+        nameHits.add(nx, y, nw, LINE) { UserCards.open(sender) }
+        senders += intArrayOf(nx, y, nx + nw, y + LINE) to sender
     }
 
     /** The prompts' buttons, as drawn this frame, to click. */
@@ -768,6 +847,14 @@ object ChatApp {
     private const val PROMPT_H = 28
 
     private fun header(g: GuiGraphics, font: Font, x0: Int, x1: Int, tab: DmTabs.Tab?, mx: Int, my: Int) {
+        if (ChatFrame.inGame()) {
+            // the tabs say where we are ([ChatTabBar]); only the search's box, while it is used
+            val box = search?.takeIf { searchShown() } ?: return
+            val (sx0, sy0, sx1, sy1) = searchBox(x1)
+            box.place(sx0, sy0, sx1 - sx0, sy1 - sy0)
+            box.render(g, mx, my, 0f)
+            return
+        }
         ChatFrame.headerLine(g, x0, x1)
         var x = x0 + 8
         if (tab != null && !tab.isCustom) {
@@ -796,7 +883,17 @@ object ChatApp {
     }
 
     /** The search box in the header, by the pane's right edge. */
-    private fun searchBox(x1: Int): IntArray = intArrayOf(x1 - 6 - SEARCH_W, ChatFrame.BOX_TOP, x1 - 6, ChatFrame.BOX_BOTTOM)
+    private fun searchBox(x1: Int): IntArray {
+        // the game's look: left of the strip's gear
+        val end = if (ChatFrame.inGame()) x1 - 16 else x1 - 6
+        return intArrayOf(end - SEARCH_W, ChatFrame.BOX_TOP, end, ChatFrame.BOX_BOTTOM)
+    }
+
+    /** Whether the search's box is there: always in the app's header, in the game's look only while it is used. */
+    fun searchShown(): Boolean = !ChatFrame.inGame() || searchFocused || searching
+
+    /** What is left of the search's box while it is there, else [end]. */
+    fun searchLeft(end: Int): Int = if (searchShown()) searchBox(ChatFrame.w)[0] else end
 
     private fun styleAt(font: Font, mx: Double, my: Double): Style? {
         val x = sx(mx)
@@ -959,7 +1056,7 @@ object ChatApp {
         val width = ChatFrame.w
         val height = ChatFrame.h
         val (sx0, sy0, sx1, sy1) = searchBox(right(width))
-        if (mx >= sx0 && mx < sx1 && my >= sy0 && my < sy1) {
+        if (searchShown() && mx >= sx0 && mx < sx1 && my >= sy0 && my < sy1) {
             focusSearch(true)
             search?.mouseClicked(mx, my, button)
             return true
@@ -967,6 +1064,13 @@ object ChatApp {
         if (focusedBox != null) focusBox(null)
         if (button == InputConstants.MOUSE_BUTTON_LEFT && promptButtons.click(mx, my)) return true
         if (mx < left() || mx >= right(width) || my >= bottom(height)) return false
+        // the game's look: Global's preview opens it; its tabs' strip, and the game over it
+        val global = peekBox
+        if (ChatFrame.inGame() && global != null && my >= global[0] && my < global[1]) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) DmTabs.select(null)
+            return true
+        }
+        if (ChatFrame.inGame() && my < HEADER) return false
         if (scroll > 0 && my >= bottom(height) - 14 && mx >= right(width) - 110) {
             scroll = 0
             return true
@@ -1142,7 +1246,9 @@ object ChatApp {
 
     @JvmStatic
     fun scroll(width: Int, height: Int, mx: Double, my: Double, delta: Double): Boolean {
-        if (!focused() || mx < left() || mx >= right(width) || my >= bottom(height)) return false
+        if (!focused()) return false
+        // the game's look: from anywhere, as the game's chat
+        if (!ChatFrame.inGame() && (mx < left() || mx >= right(width) || my >= bottom(height))) return false
         scroll = (scroll + (delta * LINE * 3).toInt()).coerceIn(0, maxScroll)
         return true
     }
@@ -1154,10 +1260,106 @@ object ChatApp {
         scroll = (scroll + if (up) by else -by).coerceIn(0, maxScroll)
     }
 
+    // ---- the game's look: Global's latest lines over the tabs, while another channel or a DM is open
+
+    private const val PEEK_LINES = 4
+    private const val PEEK_HEAD = 9
+    private const val PEEK_GAP = 4
+
+    /** The room kept for it over the open chat. */
+    const val PEEK_ROOM = 62
+
+    /** Its top and bottom as drawn this frame, in the frame's coordinates (over it, so negative): a click opens Global. */
+    private var peekBox: IntArray? = null
+
+    private fun peek(g: GuiGraphics, font: Font, mx: Int, my: Int) {
+        val before = peekBox
+        peekBox = null
+        if (DmTabs.selected() == null) return
+        val room = ((ChatFrame.y - PEEK_GAP - 2) / textScale).toInt()
+        val max = minOf(PEEK_LINES, (room - PEEK_HEAD - 3) / LINE)
+        if (max < 1) return
+        val recent = all.asReversed().asSequence()
+            .filter { !it.dm && !mutedMsg(it) && !ActionBarLines.matches(it.text) && DmTabs.belongs(it.text, it.dm, it.player, it.reply, null) }
+            .take(max).toList()
+        // the newest at the bottom, a long one's first lines left out if they don't fit
+        val rows = ArrayList<Triple<FormattedCharSequence, Msg, Boolean>>()
+        for ((m, times) in repeats(recent.asReversed()).asReversed()) {
+            val parts = font.split(times(feedLine(m), times), feedWidth() - feedIndent(m) - COMPACT_PAD)
+            for ((i, seq) in parts.withIndex().reversed()) if (rows.size < max) rows += Triple(seq, m, i == 0)
+        }
+        if (rows.isEmpty()) return
+        val h = PEEK_HEAD + rows.size * LINE + 3
+        val box = intArrayOf(-PEEK_GAP - (h * textScale).toInt(), -PEEK_GAP)
+        peekBox = box
+        val over = before != null && mx in 0 until ChatFrame.w && my >= box[0] && my < box[1] && !PopupMenu.isOpen()
+        val text = Theme.alpha(Theme.TEXT, if (over) 0xFF else 0xC0)
+        g.pose().pushPose()
+        g.pose().translate(0f, -PEEK_GAP.toFloat(), 0f)
+        g.pose().scale(textScale, textScale, 1f)
+        g.fill(0, -h, feedWidth(), 0, ChatFrame.gameBack(if (over) 1.0 else 0.7))
+        Theme.big(g, font, "Global", feedFace().toFloat(), -h + 3f, if (over) Theme.LIT else Theme.MUTED, 0.75f, true)
+        var y = -3
+        for ((seq, m, first) in rows) {
+            y -= LINE
+            if (first) m.sender?.let { Slots.face(g, it, feedFace(), y + (LINE - 8) / 2, 8) }
+            g.drawString(font, seq, feedIndent(m), y + (LINE - 8) / 2, text, true)
+        }
+        g.pose().popPose()
+    }
+
     // ---- unfocused: the compact feed
 
     private const val FADE_MS = 1_000L
-    private const val CHAT_BOTTOM = 40
+
+    /** How far over the screen's bottom the closed chat's lines end, as the game's do. */
+    const val CHAT_BOTTOM = 40
+
+    /** The closed chat's text size. */
+    fun feedScale(): Float = Parley.config.compactSize.let { if (it > 0) it / 100f else Game.chatScale().toFloat() }
+
+    /** Its lines' width, unscaled, without the padding. */
+    private fun feedText(): Int = Parley.config.compactWidth.let { if (it > 0) it else Game.chatWidth() }
+
+    /** Its panel's width, unscaled. */
+    fun feedWidth(): Int = feedText() + COMPACT_PAD * 2 + if (ChatFrame.gameLook()) 8 else 2
+
+    /** A line's height in it; in the game's look a little more than the game's. */
+    private fun feedLine(): Int =
+        (9 * (Minecraft.getInstance().options.chatLineSpacing().get() + 1.0)).toInt() + if (ChatFrame.gameLook()) 1 else 0
+
+    /** Between two messages: in the game's look, some room, so each is seen as one. */
+    private fun feedGap(): Int = if (ChatFrame.gameLook()) 3 else 0
+
+    /** Where a sender's face is in it. */
+    private fun feedFace(): Int = COMPACT_PAD + if (ChatFrame.gameLook()) 4 else 2
+
+    /** Who your own messages are from, in a DM in the game's look. */
+    private const val YOU = "You"
+
+    /** Where a message's text starts in it: after the sender's face, if a player wrote it. */
+    private fun feedIndent(m: Msg): Int = feedFace() + if (m.sender == null) 0 else if (ChatFrame.gameLook()) 13 else 11
+
+    /** The channel a line is from, null for Global's and DMs. */
+    private fun feedChannel(m: Msg) = when {
+        m.dm -> null
+        else -> DmTabs.channelOf(m.text) ?: when {
+            m.line == null && Ads.channel() && Ads.isAd(m.text) -> DmTabs.ads
+            !m.player && DmTabs.serverOn() -> DmTabs.server
+            else -> null
+        }
+    }
+
+    /** A line's stripe: the DMs' color, its channel's (Local's, in place of its "[L] "); none for Global's. */
+    private fun feedEdge(m: Msg): Int? = if (m.dm) Theme.PURPLE else feedChannel(m)?.let { DmTabs.color(it) ?: Theme.ACCENT }
+
+    /** A message as one line: as the server wrote it, less its channel's tag, the name in the player list's color. */
+    private fun feedLine(m: Msg): Component {
+        if (m.dm) return dmLine(m)
+        val untagged = feedChannel(m)?.let { DmTabs.tagLength(it, m.text) }?.takeIf { it > 0 }?.let { drop(m.component, it) } ?: m.component
+        val sender = m.sender ?: return untagged
+        return NameColors.colors(sender, untagged)?.let { NameColors.recolor(untagged, sender, it) } ?: untagged
+    }
 
     /** The compact panel's padding, inside its stripe. */
     private const val COMPACT_PAD = 4
@@ -1173,14 +1375,15 @@ object ChatApp {
         }
         val font = mc.font
         val c = Parley.config
-        val scale = if (c.compactSize > 0) c.compactSize / 100f else Game.chatScale().toFloat()
-        val w = if (c.compactWidth > 0) c.compactWidth else Game.chatWidth()
+        val scale = feedScale()
+        val w = feedText()
         val now = System.currentTimeMillis()
         val shownMs = c.compactSeconds.coerceAtLeast(1) * 1000L
         val opacity = mc.options.chatOpacity().get() * 0.9 + 0.1
         val bgOpacity = mc.options.textBackgroundOpacity().get()
         val maxLines = if (c.compactLines > 0) c.compactLines else mc.gui.chat.linesPerPage
-        val lineH = (9 * (mc.options.chatLineSpacing().get() + 1.0)).toInt()
+        val lineH = feedLine()
+        val game = ChatFrame.gameLook()
 
         // the newest messages the global chat would show, still fresh
         val recent = all.asReversed().asSequence()
@@ -1205,56 +1408,49 @@ object ChatApp {
         g.pose().pushPose()
         g.pose().translate(0f, (height - CHAT_BOTTOM).toFloat(), 0f)
         g.pose().scale(scale, scale, 1f)
-        // Pane's look: one see-through panel, lines fading out of it one by one; a stripe down its left only by a
-        // channel's or a DM's lines, so Global's are plain and a color says the line is from elsewhere
+        // Pane's look: one see-through panel, lines fading out of it one by one; a stripe down its left and a tint only on
+        // a channel's or a DM's lines, so Global's are plain and a color says the line is from elsewhere
         val panelAlpha = (0xE0 * (0.4 + bgOpacity * 1.2).coerceAtMost(1.0)).toInt()
         fun backing(y0: Int, y1: Int, fade: Double, edge: Int?) {
-            g.fill(0, y0, w + COMPACT_PAD * 2 + 2, y1, Theme.alpha(Theme.PANEL, (panelAlpha * fade).toInt()))
+            g.fill(0, y0, feedWidth(), y1, if (game) ChatFrame.gameBack(fade) else Theme.alpha(Theme.PANEL, (panelAlpha * fade).toInt()))
             if (edge != null) g.fill(0, y0, 2, y1, Theme.alpha(edge, (255 * fade * opacity).toInt()))
         }
 
-        // a line's stripe: the DMs' color, its channel's (Local's, in place of its "[L] "), or the accent
-        fun channel(m: Msg) = when {
-            m.dm -> null
-            else -> DmTabs.channelOf(m.text) ?: when {
-                m.line == null && Ads.channel() && Ads.isAd(m.text) -> DmTabs.ads
-                !m.player && DmTabs.serverOn() -> DmTabs.server
-                else -> null
-            }
-        }
-        fun edge(m: Msg): Int? = if (m.dm) Theme.PURPLE else channel(m)?.let { DmTabs.color(it) ?: Theme.ACCENT }
         var y = -COMPACT_PAD
         var lines = 0
         var topFade = 0.0
-        recent.firstOrNull()?.let { (m, _) -> backing(y, 0, minOf(1.0, (shownMs - (now - m.at)) / FADE_MS.toDouble()), edge(m)) }
+        recent.firstOrNull()?.let { (m, _) -> backing(y, 0, minOf(1.0, (shownMs - (now - m.at)) / FADE_MS.toDouble()), feedEdge(m)) }
         var topEdge: Int? = null
         for ((m, times) in recent) {
             val fade = minOf(1.0, (shownMs - (now - m.at)) / FADE_MS.toDouble())
             val alpha = (255 * fade * opacity).toInt()
             if (alpha <= 3) continue
             val faced = m.sender != null
-            val indent = COMPACT_PAD + if (faced) 11 else 0
-            // the sender's name in the player list's color, as everywhere else
-            val sender = m.sender
-            val edge = edge(m)
-            val ch = channel(m)
-            val untagged = ch?.let { DmTabs.tagLength(it, m.text) }?.takeIf { it > 0 }?.let { drop(m.component, it) } ?: m.component
-            val colored = if (sender != null) NameColors.colors(sender, untagged)?.let { NameColors.recolor(untagged, sender, it) } ?: untagged else untagged
-            val shown = times(if (m.dm) dmLine(m) else colored, times)
-            val parts = font.split(shown, w - indent + COMPACT_PAD) +
-                (if (shownTranslated(m)) font.split(translation(m), w - indent + COMPACT_PAD) else emptyList())
+            val textX = feedIndent(m)
+            val edge = feedEdge(m)
+            // a DM's or a channel's lines tinted in its color, a channel's more faintly; Global's are plain
+            val tint = edge?.let { Theme.alpha(it, ((if (m.dm) 0x24 else 0x18) * fade).toInt()) }
+            val room = feedWidth() - textX - COMPACT_PAD
+            val parts = font.split(times(feedLine(m), times), room) + (if (shownTranslated(m)) font.split(translation(m), room) else emptyList())
+            val gap = feedGap()
+            if (lines in 1 until maxLines && gap > 0) {
+                y -= gap
+                backing(y, y + gap, fade, edge)
+                if (tint != null) g.fill(2, y, feedWidth(), y + gap, tint)
+            }
             for ((i, seq) in parts.withIndex().reversed()) {
                 if (lines >= maxLines) break
                 y -= lineH
                 lines++
                 backing(y, y + lineH, fade, edge)
+                if (tint != null) g.fill(2, y, feedWidth(), y + lineH, tint)
                 topFade = fade
                 topEdge = edge
-                g.drawString(font, seq, indent + 2, y + (lineH - 8) / 2, (alpha shl 24) or 0xFFFFFF, false)
+                g.drawString(font, seq, textX, y + (lineH - 8) / 2, (alpha shl 24) or 0xFFFFFF, game)
                 if (i == 0 && faced) {
                     Game.blend(true)
                     g.setColor(1f, 1f, 1f, alpha / 255f)
-                    Slots.face(g, m.sender!!, COMPACT_PAD + 2, y + (lineH - 8) / 2, 8)
+                    Slots.face(g, m.sender!!, feedFace(), y + (lineH - 8) / 2, 8)
                     g.setColor(1f, 1f, 1f, 1f)
                 }
             }

@@ -88,6 +88,14 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 - **The header.** The three columns share one header (`ChatFrame.HEADER`): the server's name and the gear, the
   channel's name and Search, Find player, their boxes at `BOX_TOP`..`BOX_BOTTOM`, one line under it
   (`ChatFrame.headerLine`). The sidebar's list scrolls under its header.
+- **Two looks** (`chatLook`). The app's, columns over the screen, is what the rest of this section describes. The game's
+  (`ChatFrame.inGame()` while open, `gameLook()` open or not) is the game's own chat with more to it: the frame lies
+  where the closed chat's lines are, `ChatTabBar.strip` puts the channels and DMs as tabs over them (the open one named, the others an icon, letter or face), no members list
+  (Tab has it), the game's input where the game has it (`ChatApp.ownInput()` is false). Its lines are the closed
+  chat's (`feedLine`, `feedGap`, `feedWidth`, `feedScale`), so opening the chat moves nothing: change both together. In a
+  DM's tab they are without who it is to; out of Global, Global's latest lines are over the tabs (`ChatApp.peek`). Black as the
+  game's options say (`gameBack`), text with its shadow, cards and menus as the game's tooltips (`Theme.tooltip`), no
+  accent.
 - **Two message layouts** (`messageLayout`): grouped (a header with face, name, rank and time over a sender's run of
   messages) or one line each (time, small face and name before every message, the text's wrapped lines under its
   start). A `Block` knows which, where its text starts (`textX`) and its area's top (`gap`).

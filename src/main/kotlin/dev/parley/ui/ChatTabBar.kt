@@ -50,7 +50,7 @@ object ChatTabBar {
         Parley.active() && Minecraft.getInstance().options.chatVisibility().get() != ChatVisiblity.HIDDEN
 
     /** The sidebar's width, for what goes right of it. */
-    fun sideWidth(): Int = SIDE
+    fun sideWidth(): Int = if (ChatFrame.inGame()) 0 else SIDE
 
     private fun chatting(): Boolean = Input.screen() is ChatScreen
 
@@ -150,7 +150,7 @@ object ChatTabBar {
             val ring = ((0x50 + 0x90 * pulse).toInt() shl 24) or ((if (unread.isNotEmpty()) Theme.RED else Theme.YELLOW) and 0xFFFFFF)
             g.fill(1, y - 4, 3 + w, y + FACE + 4, ring)
         }
-        g.fill(2, y - 3, 2 + w, y + FACE + 3, Theme.PANEL)
+        g.fill(2, y - 3, 2 + w, y + FACE + 3, if (ChatFrame.gameLook()) ChatFrame.gameBack() else Theme.PANEL)
         var x = 6
         for (p in shown) {
             p.draw(x)
@@ -230,6 +230,10 @@ object ChatTabBar {
     @JvmStatic
     fun render(g: GuiGraphics, font: Font, height: Int, mx: Int, my: Int) {
         if (!shown()) return
+        if (ChatFrame.inGame()) {
+            strip(g, font, mx, my)
+            return
+        }
         val entries = placed(height)
         val bottom = bottom(height)
         val selected = DmTabs.selected()
@@ -349,6 +353,11 @@ object ChatTabBar {
     /** The wheel over the sidebar scrolls it. True if it was there. */
     @JvmStatic
     fun scroll(height: Int, mx: Double, my: Double, delta: Double): Boolean {
+        if (ChatFrame.inGame()) {
+            if (!shown() || !onStrip(mx, my)) return false
+            stripScroll -= (delta * 24).toInt()
+            return true
+        }
         if (!shown() || mx >= SIDE || my >= bottom(height)) return false
         scroll = maxOf(0, scroll - (delta * ROW * 2).toInt())
         return true
@@ -384,6 +393,7 @@ object ChatTabBar {
     /** A click on the column, or on its menu while open. True if it was theirs. */
     @JvmStatic
     fun click(font: Font, height: Int, mx: Double, my: Double, button: Int): Boolean {
+        if (ChatFrame.inGame()) return shown() && stripClick(mx, my, button)
         if (!shown() || mx >= SIDE || my >= bottom(height)) return false
         // in the sidebar: never a click on what is under it
         val entries = placed(height)
@@ -399,11 +409,142 @@ object ChatTabBar {
             return true
         }
         val row = at(entries, height, mx, my) ?: return true
-        val tab = row.tab
+        press(row.tab, mx, my, button)
+        return true
+    }
+
+    /** A click on a channel or a player, in the sidebar or the strip. */
+    private fun press(tab: DmTabs.Tab?, mx: Double, my: Double, button: Int) {
         when (button) {
             InputConstants.MOUSE_BUTTON_LEFT -> DmTabs.select(tab)
             InputConstants.MOUSE_BUTTON_MIDDLE -> if (tab != null) DmTabs.close(tab)
             InputConstants.MOUSE_BUTTON_RIGHT -> PopupMenu.open(tab?.let { DmTabs.label(it) } ?: GLOBAL, items(tab), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
+        }
+    }
+
+    // ---- the game's look: the channels and players as tabs in a strip over the chat's lines
+
+    /** A tab in the strip, from [x] on, [w] wide; [row] what it opens. */
+    private class StripTab(val row: Row, val x: Int, val w: Int)
+
+    private const val TAB_TOP = 2
+    private const val TAB_PAD = 6
+    private const val STRIP_ICON = 15
+
+    /** The strip's scroll, for more tabs than fit, and the open tab and its place when it was last scrolled to. */
+    private var stripScroll = 0
+    private var stripShown: Any? = Unit
+
+    private fun onStrip(mx: Double, my: Double) = mx >= 0 && mx < ChatFrame.w && my >= 0 && my < ChatFrame.HEADER
+
+    /** Where the tabs end: the search and the gear are right of it, and the search's box while it is used. */
+    private fun stripRight(): Int = ChatApp.searchLeft(ChatFrame.w - STRIP_ICON) - (if (ChatApp.searchShown()) 4 else STRIP_ICON)
+
+    private fun stripTabs(font: Font): List<StripTab> {
+        val out = ArrayList<StripTab>()
+        var x = 0
+        for (row in layout().filterIsInstance<Row>()) {
+            val tab = row.tab
+            // the open one by its name, the others by their icon alone: the chat is narrow
+            val open = tab === DmTabs.selected()
+            val icon = stripIconWidth(font, tab)
+            val name = if (open) font.width(Theme.fit(font, row.label, TAB_LABEL)) + 4 else 0
+            val count = if (tab != null && tab.unread > 0) font.width(badgeText(tab.unread)) + 4 else 0
+            val w = TAB_PAD * 2 + icon + name + count
+            out += StripTab(row, x, w)
+            x += w + 1
+        }
+        // the open one in view, again when it or the room for it moves; else the wheel can take it out
+        val room = stripRight()
+        val selected = DmTabs.selected()
+        val open = out.firstOrNull { it.row.tab === selected }
+        val key = listOf(selected, open?.x, open?.w, room)
+        if (stripShown != key) {
+            stripShown = key
+            open?.let { stripScroll = stripScroll.coerceIn(minOf(it.x, maxOf(0, it.x + it.w - room)), it.x) }
+        }
+        stripScroll = stripScroll.coerceIn(0, maxOf(0, x - 1 - room))
+        return out.map { StripTab(it.row, it.x - stripScroll, it.w) }
+    }
+
+    private const val TAB_LABEL = 80
+
+    /** A built-in channel's icon in the strip; null for one that has a letter, or a player, who has a face. */
+    private fun stripIcon(tab: DmTabs.Tab?): PixelIcon? = when {
+        tab == null -> PixelIcon.CHAT
+        tab === DmTabs.server -> PixelIcon.SERVERS
+        tab === DmTabs.ads -> PixelIcon.FILTER
+        else -> null
+    }
+
+    /** A channel's letter: the one its settings give it, else its name's first. */
+    private fun letter(tab: DmTabs.Tab): String = tab.custom?.short?.ifBlank { null } ?: tab.name.take(1).uppercase()
+
+    private fun stripIconWidth(font: Font, tab: DmTabs.Tab?): Int = when {
+        stripIcon(tab) != null -> 9
+        tab!!.isCustom -> font.width(letter(tab))
+        else -> FACE
+    }
+
+    /** What an icon stands for, on hovering it. */
+    private fun stripTooltip(row: Row): List<Component> = tooltip(row) ?: listOf(Component.literal(row.label))
+
+    private fun stripAt(tabs: List<StripTab>, mx: Double, my: Double): StripTab? =
+        if (my < TAB_TOP || !onStrip(mx, my) || mx >= stripRight()) null else tabs.firstOrNull { mx >= it.x && mx < it.x + it.w }
+
+    private fun strip(g: GuiGraphics, font: Font, mx: Int, my: Int) {
+        val tabs = stripTabs(font)
+        val hovered = if (PopupMenu.isOpen()) null else stripAt(tabs, mx.toDouble(), my.toDouble())
+        val bottom = ChatFrame.HEADER
+        ChatFrame.scissor(g, 0, 0, stripRight(), bottom)
+        for (t in tabs) {
+            val tab = t.row.tab
+            val open = tab === DmTabs.selected()
+            // the open tab is one with the lines under it, a line in its channel's color on top; the others are fainter
+            g.fill(t.x, TAB_TOP, t.x + t.w, bottom, ChatFrame.gameBack(if (open) 1.0 else 0.6))
+            if (open) g.fill(t.x, TAB_TOP - 1, t.x + t.w, TAB_TOP, if (tab == null) DmTabs.color(null) ?: Theme.TEXT else ChatFrame.color())
+            var x = t.x + TAB_PAD
+            val lit = t === hovered
+            val icon = stripIcon(tab)
+            if (icon != null) {
+                icon.draw(g, x, TAB_TOP + 4, 1, if (lit) Theme.LIT else DmTabs.color(tab) ?: if (open) Theme.TEXT else Theme.MUTED)
+            } else if (tab!!.isCustom) {
+                g.drawString(font, letter(tab), x, TAB_TOP + 4, if (lit) Theme.LIT else DmTabs.color(tab) ?: Theme.MUTED, true)
+            } else {
+                Slots.face(g, tab.name, x, TAB_TOP + 4, FACE)
+                if (Parley.config.dmOnlineDots && DmTabs.isOnline(tab.name)) onlineDot(g, x + FACE - 2, TAB_TOP + 4 + FACE - 2, true)
+            }
+            x += stripIconWidth(font, tab) + 4
+            if (open) {
+                val label = Theme.fit(font, t.row.label, TAB_LABEL)
+                g.drawString(font, label, x, TAB_TOP + 4, if (lit) Theme.LIT else Theme.TEXT, true)
+                x += font.width(label) + 4
+            }
+            if (tab != null && tab.unread > 0) {
+                g.drawString(font, badgeText(tab.unread), x, TAB_TOP + 4, if (DmTabs.badge(tab)) Theme.YELLOW else Theme.FAINT, true)
+            }
+        }
+        g.disableScissor()
+        // the search, unless its box is there, and Parley's settings
+        val gear = ChatFrame.w - STRIP_ICON
+        fun icon(icon: PixelIcon, x: Int) {
+            val over = onStrip(mx.toDouble(), my.toDouble()) && mx >= x && mx < x + STRIP_ICON
+            icon.draw(g, x + 3, TAB_TOP + 4, 1, if (over) Theme.LIT else Theme.MUTED)
+        }
+        g.fill(if (ChatApp.searchShown()) gear else gear - STRIP_ICON, TAB_TOP, ChatFrame.w, bottom, ChatFrame.gameBack(0.6))
+        if (!ChatApp.searchShown()) icon(PixelIcon.SEARCH, gear - STRIP_ICON)
+        icon(PixelIcon.SETTINGS, gear)
+        if (hovered != null) g.renderComponentTooltip(font, stripTooltip(hovered.row), mx, my)
+    }
+
+    private fun stripClick(mx: Double, my: Double, button: Int): Boolean {
+        if (!onStrip(mx, my)) return false
+        val gear = ChatFrame.w - STRIP_ICON
+        val left = button == InputConstants.MOUSE_BUTTON_LEFT
+        when {
+            mx >= gear -> if (left) Input.open(Parley.settings(Input.screen()))
+            !ChatApp.searchShown() && mx >= gear - STRIP_ICON -> if (left) ChatApp.focusSearch(true)
+            else -> stripAt(stripTabs(Minecraft.getInstance().font), mx, my)?.let { press(it.row.tab, mx, my, button) }
         }
         return true
     }
@@ -506,7 +647,7 @@ object ChatTabBar {
             else -> Theme.FAINT
         }
         val text = "$n/$max"
-        val inField = ChatApp.focused()
+        val inField = ChatApp.ownInput()
         val x = (if (inField) ChatApp.fieldRight(width) else width - 4) - font.width(text)
         g.pose().pushPose()
         g.pose().translate(0f, 0f, 200f)
@@ -529,6 +670,8 @@ object ChatTabBar {
             tab.isCustom -> "Message #${tab.name}"
             else -> "Message @${DmTabs.label(tab)}"
         }
-        g.drawString(font, Theme.fit(font, hint, input.width), input.x, input.y, Theme.FAINT, false)
+        // the game's look has no header to say where we are: the channel's color does
+        val color = if (tab != null && ChatFrame.inGame()) ChatFrame.color() else Theme.FAINT
+        g.drawString(font, Theme.fit(font, hint, input.width), input.x, input.y, color, ChatFrame.inGame())
     }
 }

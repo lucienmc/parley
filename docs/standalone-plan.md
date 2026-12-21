@@ -150,7 +150,7 @@ each version in game (mixin targets, drawing on 1.21.6+ and 26), then CI.
 Phase 6, redesign and release (asked first: the open chat's layout stays; the rest was disliked):
 - Open chat: a "One line each" message layout beside the grouped one; one header shared by the three columns
   (server and gear, channel and Search, Find player), the input's box as the header's.
-- While playing: the compact chat's stripe only on a channel's or a DM's lines, no tints; the DM widget names who
+- While playing: the compact chat's stripe and tint only on a channel's or a DM's lines; the DM widget names who
   wrote and how many, shows online favorites as faces, leaves offline ones out; the DM toast in the sender's color,
   two lines of the message, the count as a badge.
 - Menus (Pane's `PopupMenu`): Theme tokens only, the title inside the box, labels cut at 220; the message menu titled

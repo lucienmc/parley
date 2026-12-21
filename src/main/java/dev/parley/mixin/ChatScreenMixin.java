@@ -86,7 +86,7 @@ public abstract class ChatScreenMixin extends Screen {
             target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V", ordinal = 0), index = 2)
     *///?}
     private int parley$noInputBar(int x2) {
-        return ChatApp.focused() ? 2 : x2;
+        return ChatApp.ownInput() ? 2 : x2;
     }
 
     @Inject(method = "removed", at = @At("TAIL"))

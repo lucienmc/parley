@@ -142,6 +142,10 @@ object UserCards {
 
     /** A card's background: outlined and opaque, as it lies over the messages' text. */
     fun background(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, accent: Int) {
+        if (ChatFrame.inGame()) {
+            Theme.tooltip(g, x, y, w, h)
+            return
+        }
         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, Theme.TRACK)
         g.fill(x, y, x + w, y + h, Theme.PANEL or (0xFF shl 24))
         g.fill(x, y, x + 2, y + h, accent)
@@ -320,7 +324,8 @@ object UserCards {
         val h = c.height(font)
         var x = ChatFrame.x
         var y = ChatFrame.y - GAP - h
-        if (y < 2) {
+        // in the game's look Global's preview is over the chat: beside it
+        if (y < 2 || ChatFrame.inGame()) {
             y = (ChatFrame.y + ChatFrame.h - h).coerceIn(2, maxOf(2, height - h - 2))
             x = when {
                 ChatFrame.x + ChatFrame.w + GAP + CARD_W <= width - 2 -> ChatFrame.x + ChatFrame.w + GAP

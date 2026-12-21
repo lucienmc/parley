@@ -54,6 +54,14 @@ class ParleyConfig {
     /** The chat drawn as a chat app: Discord's look while open, see ChatApp. */
     var chatApp = true
 
+    /**
+     * How the chat app looks: [APP], columns over the screen; or [GAME], the game's own chat with more to it, where
+     * the closed chat's lines are, with tabs over them.
+     */
+    enum class ChatLook { APP, GAME }
+
+    var chatLook = ChatLook.APP
+
     /** While playing, the chat app's compact feed in place of the game's chat lines. */
     var compactChat = true
 

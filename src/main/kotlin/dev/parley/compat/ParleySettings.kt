@@ -48,6 +48,14 @@ object ParleySettings {
 
     private fun percent(v: Int) = "$v%"
 
+    private fun look(v: ParleyConfig.ChatLook) = when (v) {
+        ParleyConfig.ChatLook.APP -> "Chat app"
+        ParleyConfig.ChatLook.GAME -> "Minecraft"
+    }
+
+    /** What only the chat app's style has: shown for it alone. */
+    private fun app() = Parley.config.chatLook == ParleyConfig.ChatLook.APP
+
     private fun layout(v: ParleyConfig.MessageLayout) = when (v) {
         ParleyConfig.MessageLayout.GROUPED -> "Grouped, with faces"
         ParleyConfig.MessageLayout.COMPACT -> "One line each"
@@ -196,35 +204,47 @@ object ParleySettings {
         }
 
         page("Look", PixelIcon.LOOK) {
+            section {
+                choice("Style", ParleyConfig::chatLook, ::look) {
+                    description = "Chat app: columns over the screen, channels on the left, members on the right. Minecraft: " +
+                        "the game's own chat, in its place, with tabs over the lines, faces, cards and menus"
+                    shownIf = { Parley.config.chatApp }
+                    keywords = listOf("theme", "preset", "vanilla", "discord", "integrated", "look")
+                }
+            }
             section("Open chat") {
                 choice("Messages", ParleyConfig::messageLayout, ::layout) {
                     description = "Grouped: a player's messages in a row under their face, name and time. One line each: " +
                         "the time, a small face and the name before every message, so more fit"
+                    shownIf = ::app
                     keywords = listOf("compact", "cozy", "density", "irc")
                 }
                 toggle("Open chat in a window", ParleyConfig::chatWindow) {
                     description = "In the middle of the screen, the game around it, instead of the whole screen"
+                    shownIf = ::app
                 }
                 slider("Window width", ParleyConfig::chatWindowWidth, 40..100) {
                     format = ::percent
                     description = "Of the screen's width"
-                    shownIf = { Parley.config.chatWindow }
+                    shownIf = { app() && Parley.config.chatWindow }
                 }
                 slider("Window height", ParleyConfig::chatWindowHeight, 40..100) {
                     format = ::percent
                     description = "Of the screen's height"
-                    shownIf = { Parley.config.chatWindow }
+                    shownIf = { app() && Parley.config.chatWindow }
                 }
                 slider("Background opacity", ParleyConfig::chatOpacity, 0..100) {
                     step = 5
                     format = ::percent
                     description = "Lower to see more of the game through the open chat"
+                    shownIf = ::app
                     keywords = listOf("transparency", "see-through", "alpha")
                 }
                 slider("Text size", ParleyConfig::textSize, 50..200) {
                     step = 5
                     format = ::percent
                     description = "The messages in the open chat app, of the game's text"
+                    shownIf = ::app
                 }
             }
             section("While playing") {

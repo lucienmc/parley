@@ -1,6 +1,7 @@
 package dev.parley
 
 import dev.pane.Input
+import dev.pane.PopupMenu
 import dev.parley.api.Plugins
 import dev.parley.api.ServerProfile
 import dev.parley.chat.ActionBarLines
@@ -19,6 +20,7 @@ import dev.parley.script.Scripts
 import dev.parley.server.Presets
 import dev.parley.server.VanillaProfile
 import dev.parley.ui.ChatApp
+import dev.parley.ui.ChatFrame
 import dev.parley.ui.ChatTabBar
 import dev.parley.ui.DmFeed
 import net.fabricmc.api.ClientModInitializer
@@ -117,6 +119,7 @@ object Parley : ClientModInitializer {
             config.save()
             reload()
         }
+        PopupMenu.gameLook = ChatFrame::inGame
         Plugins.start()
         Scripts.reload()
         ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->

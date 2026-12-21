@@ -178,7 +178,13 @@ object ChannelPalette {
         }
         val list = entries()
         picked = if (list.isEmpty()) 0 else picked.coerceIn(0, list.size - 1)
-        val w = minOf(W, ChatFrame.w - 24)
+        // over the chat app; in the game's look, whose chat is small, over the screen
+        val game = ChatFrame.inGame()
+        val fx = if (game) 0 else ChatFrame.x
+        val fy = if (game) 0 else ChatFrame.y
+        val fw = if (game) g.guiWidth() else ChatFrame.w
+        val fh = if (game) g.guiHeight() else ChatFrame.h
+        val w = minOf(W, fw - 24)
         val grouped = query().isEmpty()
         val first = (picked - ROWS + 1).coerceAtLeast(0).coerceAtMost((list.size - ROWS).coerceAtLeast(0))
         val visible = (first until minOf(list.size, first + ROWS)).toList()
@@ -187,16 +193,20 @@ object ChannelPalette {
         val heads = visible.count { heading(it) != null }
         val shown = visible.size.coerceAtLeast(1)
         val h = PAD + FIELD_H + 4 + shown * ROW + heads * HEAD + 4 + 10 + PAD
-        val x = ChatFrame.x + (ChatFrame.w - w) / 2
-        val y = ChatFrame.y + maxOf(24, (ChatFrame.h - h) / 4)
+        val x = fx + (fw - w) / 2
+        val y = fy + maxOf(24, (fh - h) / 4)
         box = intArrayOf(x, y, x + w, y + h)
 
         g.pose().pushPose()
         g.pose().translate(0f, 0f, 400f)
         // the chat dimmed behind it
-        g.fill(ChatFrame.x, ChatFrame.y, ChatFrame.x + ChatFrame.w, ChatFrame.y + ChatFrame.h, 0x80000000.toInt())
-        g.fill(x, y, x + w, y + h, Theme.CARD)
-        g.fill(x, y, x + 2, y + h, Theme.ACCENT)
+        if (game) {
+            Theme.tooltip(g, x, y, w, h)
+        } else {
+            g.fill(fx, fy, fx + fw, fy + fh, 0x80000000.toInt())
+            g.fill(x, y, x + w, y + h, Theme.CARD)
+            g.fill(x, y, x + 2, y + h, Theme.ACCENT)
+        }
 
         f.place(x + PAD, y + PAD, w - PAD * 2, FIELD_H)
         f.render(g, mx, my, 0f)
