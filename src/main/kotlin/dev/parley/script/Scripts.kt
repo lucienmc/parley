@@ -2,7 +2,7 @@ package dev.parley.script
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import dev.parley.Channel
+import dev.parley.api.Channel
 import dev.parley.Parley
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.ChatLine
@@ -67,7 +67,7 @@ object Scripts {
 
     private fun unload() {
         for (l in loaded) {
-            Parley.channels.removeAll(l.channels.toSet())
+            Plugins.channels.removeAll(l.channels.toSet())
             ChatFilters.plugins.removeAll(l.hides.toSet())
         }
         loaded.clear()
@@ -99,7 +99,7 @@ object Scripts {
                 loaded += l
             } catch (e: Throwable) {
                 // what it added before failing goes too: a script is all or nothing
-                Parley.channels.removeAll(l.channels.toSet())
+                Plugins.channels.removeAll(l.channels.toSet())
                 ChatFilters.plugins.removeAll(l.hides.toSet())
                 fail(file, e.message ?: e.toString(), e)
             }
@@ -143,7 +143,7 @@ object Scripts {
             } else {
                 val c = ScriptChannel(name, text(spec, "short") ?: name.take(1).uppercase(), pattern, regex(prop(spec, "news")), text(spec, "prefix"))
                 l.channels += c
-                Parley.channels += c
+                Plugins.channels += c
             }
             null
         }

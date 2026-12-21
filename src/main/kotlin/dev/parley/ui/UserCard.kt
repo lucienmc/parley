@@ -149,7 +149,7 @@ object UserCards {
 
     /** Your marks on them, as icons in their colors. */
     fun marks(f: Facts): List<Pair<PixelIcon, Int>> = listOfNotNull(
-        if (f.favorite) PixelIcon.STAR to Theme.SKYNET else null,
+        if (f.favorite) PixelIcon.STAR to Theme.GOLD else null,
         when (f.vibe) {
             Vibes.Vibe.TRUSTED -> PixelIcon.UP to Theme.MONEY
             Vibes.Vibe.WARY -> PixelIcon.DOWN to Theme.WARN

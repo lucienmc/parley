@@ -1,7 +1,5 @@
 package dev.parley.api
 
-import dev.parley.Channel
-import dev.parley.ServerProfile
 import dev.parley.chat.ChatLine
 
 /**

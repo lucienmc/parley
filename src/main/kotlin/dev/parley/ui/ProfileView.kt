@@ -240,7 +240,7 @@ class ProfileView(val name: String, private val mode: Mode) {
             tips += intArrayOf(tx, y, 14, 14) to tip
             tx += 16
         }
-        toggle(PixelIcon.STAR, f.favorite, Theme.SKYNET, if (f.favorite) "Favorite" else "Add to favorites") { DmTabs.toggleFavorite(name) }
+        toggle(PixelIcon.STAR, f.favorite, Theme.GOLD, if (f.favorite) "Favorite" else "Add to favorites") { DmTabs.toggleFavorite(name) }
         toggle(PixelIcon.UP, f.vibe == Vibes.Vibe.TRUSTED, Theme.MONEY, "Trusted") { Vibes.toggle(name, Vibes.Vibe.TRUSTED) }
         toggle(PixelIcon.DOWN, f.vibe == Vibes.Vibe.WARY, Theme.WARN, "Wary") { Vibes.toggle(name, Vibes.Vibe.WARY) }
         toggle(PixelIcon.MUTE, f.muted, Theme.ARENA, if (f.muted) "Muted" else "Mute") { DmTabs.toggleMute(name) }

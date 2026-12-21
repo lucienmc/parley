@@ -1,4 +1,4 @@
-package dev.parley
+package dev.parley.api
 
 import dev.pane.PopupMenu
 import dev.pane.Theme

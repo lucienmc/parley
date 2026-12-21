@@ -6,6 +6,7 @@ import dev.pane.PopupMenu
 import dev.pane.Slots
 import dev.pane.Theme
 import dev.parley.Parley
+import dev.parley.api.Plugins
 import dev.parley.ParleyConfig
 import dev.parley.chat.ActionBarLines
 import dev.parley.chat.Ads
@@ -323,7 +324,7 @@ object ChatTabBar {
         } else {
             g.drawString(font, label, textX, y + 2, color, false)
         }
-        if (star) g.drawString(font, STAR, textX + font.width(label) + 3, y + 2, Theme.SKYNET, false)
+        if (star) g.drawString(font, STAR, textX + font.width(label) + 3, y + 2, Theme.GOLD, false)
     }
 
     /** A 3px dot on the face's corner, outlined: green online, grey not. */
@@ -448,7 +449,7 @@ object ChatTabBar {
                 Parley.config.serverBadge = !Parley.config.serverBadge
                 Parley.config.save()
             }
-            return listOf(serverToggle, badge) + Parley.serverMenu.flatMap { it() } + actionBar
+            return listOf(serverToggle, badge) + Plugins.serverItems() + actionBar
         }
         if (DmTabs.isChannel(tab)) return DmTabs.channelMenu(tab)
         if (tab === DmTabs.ads) {

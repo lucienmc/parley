@@ -178,7 +178,7 @@ object MembersPanel {
 
     /** A group's color: favorites' gold, a rank's as its first member's name shows it; none offline. */
     private fun groupColor(m: Member): Int? = when {
-        m.favorite -> Theme.SKYNET
+        m.favorite -> Theme.GOLD
         m.info == null -> null
         else -> NameColors.listColors(shown(m.info), m.name)?.first()
     }

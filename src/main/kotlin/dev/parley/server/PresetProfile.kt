@@ -1,7 +1,7 @@
 package dev.parley.server
 
 import dev.parley.Parley
-import dev.parley.ServerProfile
+import dev.parley.api.ServerProfile
 import dev.parley.chat.ChatLine
 import dev.parley.chat.Players
 import java.nio.file.Path

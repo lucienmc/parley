@@ -1,19 +1,29 @@
 package dev.parley.api
 
 import dev.pane.PopupMenu
-import dev.parley.Channel
 import dev.parley.Parley
-import dev.parley.ServerProfile
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.ChatLine
 import net.fabricmc.loader.api.FabricLoader
 
 /**
- * The [ParleyApi] as Parley implements it, and the plugins started with it. Finding plugins is the one place the
- * loader is asked: the `parley` entrypoint of each mod.
+ * The [ParleyApi] as Parley implements it, what plugins and scripts registered through it, and the plugins started.
+ * Finding plugins is the one place the loader is asked: the `parley` entrypoint of each mod.
  */
 internal object Plugins : ParleyApi {
-    private val lines = ArrayList<(LineEvent) -> Unit>()
+    /** Other mods' server chats, after the presets. */
+    private val profiles = ArrayList<ServerProfile>()
+
+    /** Channels plugins and scripts add, after the config's own. */
+    val channels = ArrayList<Channel>()
+
+    private val playerMenus = ArrayList<(String) -> List<MenuItem>>()
+    private val serverMenus = ArrayList<() -> List<MenuItem>>()
+    private val ownLines = ArrayList<(String) -> Boolean>()
+    private val lineListeners = ArrayList<(LineEvent) -> Unit>()
+    private val dmListeners = ArrayList<(String, String) -> Unit>()
+    private val sentListeners = ArrayList<() -> Unit>()
+    private val tabHiders = ArrayList<() -> Boolean>()
 
     /** Starts every plugin; one that fails is logged and skipped. */
     fun start() {
@@ -23,27 +33,26 @@ internal object Plugins : ParleyApi {
         }
     }
 
-    @Suppress("DEPRECATION")
-    override fun profile(profile: ServerProfile) = Parley.register(profile)
+    // ---- what plugins register
 
-    @Suppress("DEPRECATION")
+    override fun profile(profile: ServerProfile) {
+        profiles += profile
+    }
+
     override fun channel(channel: Channel) {
-        Parley.channels += channel
+        channels += channel
     }
 
-    @Suppress("DEPRECATION")
     override fun playerMenu(items: (String) -> List<MenuItem>) {
-        Parley.playerMenu += { name -> items(name).map(::item) }
+        playerMenus += items
     }
 
-    @Suppress("DEPRECATION")
     override fun serverMenu(items: () -> List<MenuItem>) {
-        Parley.serverMenu += { items().map(::item) }
+        serverMenus += items
     }
 
-    @Suppress("DEPRECATION")
     override fun ownLines(owns: (String) -> Boolean) {
-        Parley.ownLines += owns
+        ownLines += owns
     }
 
     override fun hideLines(pattern: Regex) {
@@ -51,30 +60,56 @@ internal object Plugins : ParleyApi {
     }
 
     override fun onLine(listener: (LineEvent) -> Unit) {
-        lines += listener
+        lineListeners += listener
     }
 
-    @Suppress("DEPRECATION")
     override fun onDm(listener: (String, String) -> Unit) {
-        Parley.dmListeners += listener
+        dmListeners += listener
     }
 
-    @Suppress("DEPRECATION")
     override fun onSent(listener: () -> Unit) {
-        Parley.sentListeners += listener
+        sentListeners += listener
     }
 
-    @Suppress("DEPRECATION")
     override fun hideTabList(hides: () -> Boolean) {
-        val before = Parley.hidesTabList
-        Parley.hidesTabList = { before() || hides() }
+        tabHiders += hides
     }
 
-    /** A new line, to the plugins listening; one that throws is logged, not let into the chat. */
+    // ---- what Parley asks of them
+
+    /** The plugin's profile for a server by its [address], lowercased. */
+    fun profile(address: String): ServerProfile? = profiles.firstOrNull { it.matches(address) }
+
+    /** Items for a player's right-click menu, wherever it opens. */
+    fun playerItems(name: String): List<PopupMenu.Item> = playerMenus.flatMap { m -> m(name).map(::item) }
+
+    /** Items for # Server's right-click menu. */
+    fun serverItems(): List<PopupMenu.Item> = serverMenus.flatMap { m -> m().map(::item) }
+
+    /** Whether a line, formatting stripped, is a plugin's own: no player's whatever it looks like. */
+    fun owns(text: String): Boolean = ownLines.any { it(text) }
+
+    /** Whether a plugin shows something else on the player list's key. */
+    @JvmStatic
+    fun hidesTabList(): Boolean = tabHiders.any { it() }
+
+    /** You sent a chat message (not a command). */
+    @JvmStatic
+    fun sent() = notify(sentListeners) { it() }
+
+    /** A DM came in from [from]. */
+    fun dm(from: String, message: String) = notify(dmListeners) { it(from, message) }
+
+    /** A new line, to the plugins listening. */
     fun line(text: String, chat: ChatLine?) {
-        if (lines.isEmpty()) return
+        if (lineListeners.isEmpty()) return
         val event = LineEvent(text, chat)
-        for (l in lines) runCatching { l(event) }.onFailure { Parley.LOG.warn("A plugin's line listener failed", it) }
+        notify(lineListeners) { it(event) }
+    }
+
+    /** A listener that throws is logged and skipped, not let into the chat. */
+    private fun <T> notify(listeners: List<T>, call: (T) -> Unit) {
+        for (l in listeners.toList()) runCatching { call(l) }.onFailure { Parley.LOG.warn("A plugin's listener failed", it) }
     }
 
     private fun item(i: MenuItem) = PopupMenu.Item(i.label, i.icon, danger = i.danger) { i.action() }

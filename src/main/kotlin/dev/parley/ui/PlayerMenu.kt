@@ -1,7 +1,7 @@
 package dev.parley.ui
 
 import dev.pane.PopupMenu
-import dev.parley.Parley
+import dev.parley.api.Plugins
 import dev.parley.chat.DmAlerts
 import dev.parley.chat.DmTabs
 import net.minecraft.client.Minecraft
@@ -19,7 +19,7 @@ object PlayerMenu {
     fun mute(name: String) = PopupMenu.Item("Mute", "♪", checked = DmTabs.isMuted(name)) { DmTabs.toggleMute(name) }
 
     /** What other mods add to a player's menu. */
-    fun extras(name: String): Array<PopupMenu.Item> = Parley.playerMenu.flatMap { it(name) }.toTypedArray()
+    fun extras(name: String): Array<PopupMenu.Item> = Plugins.playerItems(name).toTypedArray()
 
     /** Toasts and desktop notifications for their DMs, each on or off. */
     fun alerts(name: String): List<PopupMenu.Item> {

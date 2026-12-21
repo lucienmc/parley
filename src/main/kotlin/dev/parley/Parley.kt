@@ -1,7 +1,7 @@
 package dev.parley
 
-import dev.pane.PopupMenu
 import dev.parley.api.Plugins
+import dev.parley.api.ServerProfile
 import dev.parley.chat.ActionBarLines
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.ChatHistory
@@ -15,6 +15,7 @@ import dev.parley.chat.Speakers
 import dev.parley.compat.ParleySettings
 import dev.parley.script.Scripts
 import dev.parley.server.Presets
+import dev.parley.server.VanillaProfile
 import dev.parley.ui.ChatApp
 import dev.parley.ui.ChatTabBar
 import dev.parley.ui.DmFeed
@@ -38,7 +39,7 @@ import java.nio.file.Path
 /**
  * Parley: the chat as a chat app. Tabs for DMs and channels, filters, spam, history, alerts, nicknames and notes,
  * the members list. Works on any server with vanilla's chat; a server's own is a preset file ([Presets]), or a
- * [ServerProfile] a mod registers. A mod can add [Channel]s, player menu items and listeners through this object.
+ * [ServerProfile] a plugin registers. Plugins add channels, menu items and listeners through [dev.parley.api.ParleyApi].
  */
 object Parley : ClientModInitializer {
     @JvmField
@@ -55,55 +56,19 @@ object Parley : ClientModInitializer {
         root
     }
 
-    // ---- the API
+    // ---- the server and its chat
 
-    private val profiles = ArrayList<ServerProfile>()
-
-    /** A server's chat, used while connected to an address it [ServerProfile.matches]. */
-    @Deprecated("Use the plugin API: dev.parley.api.ParleyApi, from a \"parley\" entrypoint")
-    fun register(profile: ServerProfile) {
-        profiles += profile
-    }
-
-    /** The chat of the server we are on: a preset's ([Presets]), a registered profile's, else vanilla's. */
+    /** The chat of the server we are on: a preset's ([Presets]), a plugin's, else vanilla's. */
     fun profile(): ServerProfile {
         val address = Minecraft.getInstance().currentServer?.ip?.lowercase() ?: return VanillaProfile
-        return Presets.all.firstOrNull { it.matches(address) } ?: profiles.firstOrNull { it.matches(address) } ?: VanillaProfile
+        return Presets.all.firstOrNull { it.matches(address) } ?: Plugins.profile(address) ?: VanillaProfile
     }
-
-    /** Channels other mods add, after the config's own. */
-    @Deprecated("Use the plugin API: dev.parley.api.ParleyApi, from a \"parley\" entrypoint")
-    val channels = ArrayList<Channel>()
-
-    /** Items another mod adds to a player's right-click menu, wherever it opens. */
-    @Deprecated("Use the plugin API: dev.parley.api.ParleyApi, from a \"parley\" entrypoint")
-    val playerMenu = ArrayList<(String) -> List<PopupMenu.Item>>()
-
-    /** Items another mod adds to # Server's right-click menu. */
-    @Deprecated("Use the plugin API: dev.parley.api.ParleyApi, from a \"parley\" entrypoint")
-    val serverMenu = ArrayList<() -> List<PopupMenu.Item>>()
-
-    /** Called with who sent a DM, and what, as it comes (not your own). */
-    @Deprecated("Use the plugin API: dev.parley.api.ParleyApi, from a \"parley\" entrypoint")
-    val dmListeners = ArrayList<(String, String) -> Unit>()
-
-    /** Called when you send a chat message (not a command) from the chat. */
-    @Deprecated("Use the plugin API: dev.parley.api.ParleyApi, from a \"parley\" entrypoint")
-    val sentListeners = ArrayList<() -> Unit>()
 
     /** The settings' defaults, which reset puts back: the server presets' channels and filters. */
     fun defaults(): ParleyConfig = Presets.defaults()
 
     /** Parley's settings screen, from Mod Menu and the chat: another mod may show them among its own (a hub). */
     var settings: (Screen?) -> Screen = ParleySettings::create
-
-    /** While true, the player list (Tab) isn't drawn: another mod shows something else on its key. */
-    @Deprecated("Use the plugin API: dev.parley.api.ParleyApi, from a \"parley\" entrypoint")
-    var hidesTabList: () -> Boolean = { false }
-
-    /** Whether a line, formatting stripped, is no player's whatever it looks like: another mod's own ("[MyMod] …"). */
-    @Deprecated("Use the plugin API: dev.parley.api.ParleyApi, from a \"parley\" entrypoint")
-    val ownLines = ArrayList<(String) -> Boolean>()
 
     /** In a world, on a server or not: where the chat app, its tabs and DMs work. */
     @JvmStatic
@@ -189,7 +154,7 @@ object Parley : ClientModInitializer {
     }
 
     /** Whether a line, formatting stripped, is one Parley must not take for a player's. */
-    internal fun isOwnLine(text: String): Boolean = text.startsWith(PREFIX) || ownLines.any { it(text) }
+    internal fun isOwnLine(text: String): Boolean = text.startsWith(PREFIX) || Plugins.owns(text)
 
     /** What Parley's own lines in the chat start with. */
     const val PREFIX = "[Parley] "

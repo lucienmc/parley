@@ -8,7 +8,7 @@ import java.util.regex.PatternSyntaxException
 /**
  * Corrections to what you send, by the config's "regex => replacement" lines: in chat, and in the message
  * of a DM command. Other commands are sent as typed. The replacement may use $1 for a group. A DM command typed
- * (/msg, /r...) also gets what the server needs ([dev.parley.ServerProfile.dmMessage]), as a DM tab's do.
+ * (/msg, /r...) also gets what the server needs ([dev.parley.api.ServerProfile.dmMessage]), as a DM tab's do.
  */
 object Replacements {
     const val ARROW = " => "

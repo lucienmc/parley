@@ -1,10 +1,10 @@
 package dev.parley.chat
 
 import dev.pane.PopupMenu
-import dev.parley.Channel
 import dev.parley.Parley
-import dev.parley.api.Plugins
 import dev.parley.ParleyConfig
+import dev.parley.api.Channel
+import dev.parley.api.Plugins
 import dev.parley.ui.ChannelColors
 import dev.parley.ui.ChatPeek
 import dev.parley.ui.DmFeed
@@ -28,7 +28,7 @@ object DmTabs {
         @JvmField val name: String,
         internal val custom: ParleyConfig.ChatTab? = null,
         internal val regex: Regex? = null,
-        /** Another mod's channel, see [Parley.channels]. */
+        /** Another mod's channel, see [dev.parley.api.ParleyApi.channel]. */
         internal val channel: Channel? = null,
     ) {
         val isCustom get() = custom != null
@@ -83,7 +83,7 @@ object DmTabs {
     private val channelTabs = HashMap<Channel, Tab>()
 
     /** Other mods' channels, each its tab, shown or not. */
-    private fun channelTabs(): List<Tab> = Parley.channels.map { c ->
+    private fun channelTabs(): List<Tab> = Plugins.channels.map { c ->
         channelTabs.getOrPut(c) { Tab(c.name, ParleyConfig.ChatTab(c.name, c.short, true, "", "", false, ""), channel = c) }
     }
 
@@ -268,7 +268,7 @@ object DmTabs {
         val seen = tab === selected && filtering()
         if (!seen) tab.unread++
         if (!seen) DmAlerts.received(tab.name, line.message!!, isFavorite(tab))
-        for (listener in Parley.dmListeners) listener(tab.name, line.message!!)
+        Plugins.dm(tab.name, line.message!!)
     }
 
     /** Chat Patches tags the lines it restores from its chat log with this log tag. */

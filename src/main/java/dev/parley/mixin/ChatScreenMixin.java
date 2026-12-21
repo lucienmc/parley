@@ -1,6 +1,7 @@
 package dev.parley.mixin;
 
 import dev.parley.Parley;
+import dev.parley.api.Plugins;
 import dev.parley.chat.ChatAccess;
 import dev.parley.chat.ChatKeys;
 import dev.parley.chat.DmTabs;
@@ -212,7 +213,7 @@ public abstract class ChatScreenMixin extends Screen {
     private void parley$sendToTab(String typed, boolean addToHistory, CallbackInfoReturnable<Boolean> cir) {
         String text = typed.trim();
         // typed and sent by you: back from AFK
-        if (!parley$corrected && !text.isEmpty()) Parley.INSTANCE.getSentListeners().forEach(l -> l.invoke());
+        if (!parley$corrected && !text.isEmpty()) Plugins.sent();
         // the config's replacements first: what is sent from here on, in a tab or not, is the corrected text
         if (!parley$corrected && !text.isEmpty() && Parley.active()) {
             String corrected = Replacements.outgoing(text);

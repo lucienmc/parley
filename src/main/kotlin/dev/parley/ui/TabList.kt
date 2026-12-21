@@ -49,7 +49,7 @@ object TabList {
         val hidden = !(ChatFormatting.stripFormatting(shown.string) ?: "").contains(name, ignoreCase = true)
         val vibe = Vibes.get(name)
         val out = Component.empty()
-        if (tab != null && DmTabs.isFavorite(tab)) out.append(colored("★ ", Theme.SKYNET))
+        if (tab != null && DmTabs.isFavorite(tab)) out.append(colored("★ ", Theme.GOLD))
         out.append(shown)
         if (vibe != null) out.append(colored(" ${vibe.mark}", vibe.color))
         if (nick != null) out.append(colored(" “$nick”", Theme.DM))

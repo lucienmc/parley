@@ -3,7 +3,7 @@ package dev.parley.chat
 import dev.parley.Parley
 
 /**
- * Server lines that look like a player's chat: as the server's profile tells ([dev.parley.ServerProfile.isServerLine]),
+ * Server lines that look like a player's chat: as the server's profile tells ([dev.parley.api.ServerProfile.isServerLine]),
  * or ("[Info] Tip: use /help") marked so by hand
  * (right-click a message › Mark as server message): by what stands for their sender, rank and name, "[Info] Tip",
  * kept in the config. The server's lines are in # Server, with no face, and never an ad.

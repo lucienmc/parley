@@ -1,6 +1,6 @@
 package dev.parley.mixin;
 
-import dev.parley.Parley;
+import dev.parley.api.Plugins;
 import dev.parley.ui.TabList;
 import dev.parley.ui.TabListScreen;
 import java.util.List;
@@ -21,8 +21,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PlayerTabOverlayMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void parley$render(GuiGraphics g, int width, Scoreboard board, Objective objective, CallbackInfo ci) {
-        // another mod draws its own screen on Tab (Parley.hidesTabList): no player list behind it
-        if (Parley.INSTANCE.getHidesTabList().invoke()) {
+        // another mod draws its own screen on Tab (ParleyApi.hideTabList): no player list behind it
+        if (Plugins.hidesTabList()) {
             ci.cancel();
             return;
         }

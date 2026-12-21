@@ -13,7 +13,7 @@ object ChannelColors {
         "yellow" to Theme.TIME,
         "orange" to Theme.WARN,
         "teal" to Theme.BOT,
-        "gold" to Theme.SKYNET,
+        "gold" to Theme.GOLD,
         "purple" to Theme.DM,
         "red" to Theme.ARENA,
     )
