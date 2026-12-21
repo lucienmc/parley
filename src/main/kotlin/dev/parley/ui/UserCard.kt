@@ -328,6 +328,11 @@ object UserCards {
         if (y < 2 || ChatFrame.inGame()) {
             y = (ChatFrame.y + ChatFrame.h - h).coerceIn(2, maxOf(2, height - h - 2))
             x = when {
+                // the lists are beside the window
+                ChatFrame.snapped() -> {
+                    y = ChatFrame.y + 20
+                    ChatFrame.x + ChatFrame.w - CARD_W - GAP
+                }
                 ChatFrame.x + ChatFrame.w + GAP + CARD_W <= width - 2 -> ChatFrame.x + ChatFrame.w + GAP
                 ChatFrame.x - GAP - CARD_W >= 2 -> ChatFrame.x - GAP - CARD_W
                 else -> {

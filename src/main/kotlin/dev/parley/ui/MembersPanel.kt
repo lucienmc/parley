@@ -77,15 +77,24 @@ object MembersPanel {
         // in the game's look, the player list (Tab) is the list
         if (!shown() || ChatFrame.inGame()) return 0
         // the chat app's pane keeps a readable width; the game's chat its own
-        val chatRight = if (ChatApp.focused()) ChatTabBar.sideWidth() + 240 else ChatTabBar.chatShift() + 8 + Mth.ceil(Game.chatWidth() * Game.chatScale())
+        val app = ChatApp.focused()
+        val chatRight = if (app) ChatTabBar.sideWidth() + CHAT else ChatTabBar.chatShift() + 8 + Mth.ceil(Game.chatWidth() * Game.chatScale())
         val room = screen - chatRight - 4
-        return when {
-            dmTab() != null && room >= PROFILE && !Parley.config.membersNarrow -> PROFILE
-            room >= WIDE && !Parley.config.membersNarrow -> WIDE
-            room >= NARROW -> NARROW
-            else -> 0
-        }
+        val c = Parley.config
+        // unfolded by hand on a small screen, it takes from the app's messages
+        return width(room, if (app && c.membersWide) room + CHAT - CHAT_MIN else room, if (dmTab() != null) PROFILE else WIDE, c.membersNarrow)
     }
+
+    /** As wide as [full] where [most], the room it may take, allows and it isn't [folded]; else faces, or nothing, in the [room] there is. */
+    internal fun width(room: Int, most: Int, full: Int, folded: Boolean): Int = when {
+        !folded && most >= full -> full
+        maxOf(room, most) >= NARROW -> NARROW
+        else -> 0
+    }
+
+    /** The width the app's messages keep before the list folds by itself, and the least when it was unfolded by hand. */
+    private const val CHAT = 240
+    private const val CHAT_MIN = 120
 
     /** The DM tab open, whose player's profile is shown in the list's place; null in a channel. */
     private fun dmTab(): DmTabs.Tab? = DmTabs.selected()?.takeIf { !it.isCustom && it.channel == null }
@@ -307,13 +316,7 @@ object MembersPanel {
         val m = row.member
         val y = row.y
         if (hovered) g.fill(x, y, x + w, y + ROW, Theme.HOVER)
-        // offline: dimmed, as Discord's
-        if (!m.online) {
-            Game.blend(true)
-            g.setColor(1f, 1f, 1f, 0.4f)
-        }
-        Slots.face(g, m.name, x + 3, y + 2, FACE)
-        g.setColor(1f, 1f, 1f, 1f)
+        PlayerRows.face(g, m.name, x + 3, y + 2, FACE, m.online)
         if (w < WIDE) return
         val tab = DmTabs.playerTab(m.name)
         val unread = tab != null && tab.unread > 0
@@ -329,12 +332,12 @@ object MembersPanel {
         val vibeW = vibe?.let { font.width(it.mark) + 3 } ?: 0
         val fitted = Theme.fit(font, label, x + w - 5 - pingW - 3 - textX - vibeW)
         if (vibe != null) {
-            g.drawString(font, vibe.mark, textX + font.width(fitted) + 3, y + 2, if (m.online) vibe.color else Theme.alpha(vibe.color, 0x70), false)
+            g.drawString(font, vibe.mark, textX + font.width(fitted) + 3, y + 2, if (m.online) vibe.color else PlayerRows.offline(vibe.color), false)
         }
         if (m.online) {
             g.drawString(font, NameColors.text(m.name, fitted, null, colors?.first() ?: Theme.TEXT), textX, y + 2, Theme.TEXT, true)
         } else {
-            g.drawString(font, fitted, textX, y + 2, Theme.alpha(colors?.first() ?: Theme.TEXT, 0x70), false)
+            g.drawString(font, fitted, textX, y + 2, PlayerRows.offline(colors?.first() ?: Theme.TEXT), false)
         }
         if (ping != null) {
             g.pose().pushPose()
@@ -358,6 +361,7 @@ object MembersPanel {
         val (fx0, fy0, fx1, fy1) = foldButton(width - w, w, wide)
         if (mx >= fx0 && mx < fx1 && my >= fy0 && my < fy1) {
             Parley.config.membersNarrow = wide
+            Parley.config.membersWide = !wide
             Parley.config.save()
             return true
         }

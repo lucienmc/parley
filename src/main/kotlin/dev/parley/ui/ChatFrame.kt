@@ -45,12 +45,56 @@ object ChatFrame {
     /** One of the app's columns: black, as opaque as the settings say, in a faint line, as the game's lists over the world. */
     fun panel(g: GuiGraphics, x0: Int, y0: Int, x1: Int, y1: Int) {
         g.fill(x0, y0, x1, y1, Theme.alpha(0, 255 * Parley.config.chatOpacity.coerceIn(0, 100) * 4 / 500))
-        if (ChatApp.focused()) g.renderOutline(x0, y0, x1 - x0, y1 - y0, Theme.alpha(Theme.TEXT, 0x30))
+        if (!ChatApp.focused()) return
+        // the whole of it in the open channel's color, to know it at a glance
+        tint()?.let { g.fill(x0, y0, x1, y1, Theme.alpha(it, 0x18)) }
+        g.renderOutline(x0, y0, x1 - x0, y1 - y0, line())
     }
+
+    /** The open channel's color, a DM's purple; null for one that has none (Global, unless the settings give it one). */
+    private fun tint(): Int? = DmTabs.selected().let { if (it != null && !it.isCustom) Theme.PURPLE else DmTabs.color(it) }
+
+    /** The columns' edges and lines, in the open channel's color. */
+    private fun line(): Int = tint()?.let { Theme.alpha(it, 0x70) } ?: Theme.alpha(Theme.TEXT, 0x30)
+
+    /** Whether the channels and the members are at the screen's sides, the window between them only the messages. */
+    @JvmStatic
+    fun snapped(): Boolean = windowed() && Parley.config.chatWindowSnap
+
+    /** The window's place while [lists] has the screen's; null outside it. */
+    private var pane: IntArray? = null
+
+    /** Snapped, the frame is the whole screen, for the channels and the members, until [messages]. */
+    @JvmStatic
+    fun lists() {
+        if (!snapped() || pane != null) return
+        pane = intArrayOf(x, y, w, h)
+        x = 0
+        y = 0
+        w = screenW
+        h = screenH
+    }
+
+    /** The frame back to the messages' window, after [lists]. */
+    @JvmStatic
+    fun messages() {
+        val (px, py, pw, ph) = pane ?: return
+        pane = null
+        x = px
+        y = py
+        w = pw
+        h = ph
+    }
+
+    private var screenW = 0
+    private var screenH = 0
 
     /** Each frame, from the screen's size. */
     @JvmStatic
     fun update(width: Int, height: Int) {
+        pane = null
+        screenW = width
+        screenH = height
         if (inGame()) {
             // the closed chat's lines, as wide and in the same place, up to the open chat's height
             val scale = ChatApp.feedScale()
@@ -71,10 +115,16 @@ object ChatFrame {
             h = height - 2 * m
             return
         }
-        w = (width * Parley.config.chatWindowWidth.coerceIn(40, 100) / 100).coerceAtLeast(minOf(width, MIN_W))
-        h = (height * Parley.config.chatWindowHeight.coerceIn(40, 100) / 100).coerceAtLeast(minOf(height, MIN_H))
+        w = Parley.config.windowWidth.coerceAtLeast(MIN_W).coerceAtMost(width - 2 * GAP)
+        h = Parley.config.windowHeight.coerceAtLeast(MIN_H).coerceAtMost(height - 2 * GAP)
         x = (width - w) / 2
         y = (height - h) / 2
+        if (!snapped()) return
+        // between the lists
+        val left = ChatTabBar.sideWidth() + GAP
+        val right = width - MembersPanel.width(width).let { if (it > 0) it + GAP else 0 }
+        w = minOf(w, right - left)
+        x = x.coerceIn(left, right - w)
     }
 
     /**
@@ -103,7 +153,7 @@ object ChatFrame {
 
     /** The line under a column's header, from [x0] to [x1]. */
     @JvmStatic
-    fun headerLine(g: GuiGraphics, x0: Int, x1: Int) = g.fill(x0 + 1, HEADER - 1, x1 - 1, HEADER, Theme.alpha(Theme.TEXT, 0x30))
+    fun headerLine(g: GuiGraphics, x0: Int, x1: Int) = g.fill(x0 + 1, HEADER - 1, x1 - 1, HEADER, line())
 
     /** A scissor in the frame's coordinates: the game's own takes the screen's, whatever the pose. */
     fun scissor(g: GuiGraphics, x0: Int, y0: Int, x1: Int, y1: Int) = g.enableScissor(x0 + x, y0 + y, x1 + x, y1 + y)

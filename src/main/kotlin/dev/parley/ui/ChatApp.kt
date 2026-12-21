@@ -571,9 +571,9 @@ object ChatApp {
         return out
     }
 
-    private fun left(): Int = ChatTabBar.sideWidth().let { if (it > 0) it + ChatFrame.GAP else 0 }
+    private fun left(): Int = if (ChatFrame.snapped()) 0 else ChatTabBar.sideWidth().let { if (it > 0) it + ChatFrame.GAP else 0 }
 
-    private fun right(width: Int): Int = width - MembersPanel.width(width).let { if (it > 0) it + ChatFrame.GAP else 0 }
+    private fun right(width: Int): Int = if (ChatFrame.snapped()) width else width - MembersPanel.width(width).let { if (it > 0) it + ChatFrame.GAP else 0 }
 
     /** Where the messages end: over the input's field; in the game's look over the hotbar, as the closed chat's. */
     private fun bottom(height: Int) = height - if (ChatFrame.inGame()) CHAT_BOTTOM else FIELD

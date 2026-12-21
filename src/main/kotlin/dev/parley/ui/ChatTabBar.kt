@@ -23,6 +23,7 @@ import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.ChatVisiblity
+import kotlin.math.abs
 
 /**
  * The chat as an app. While playing it stays out of the way: no column beside it, only the faces of who sent
@@ -234,10 +235,13 @@ object ChatTabBar {
             strip(g, font, mx, my)
             return
         }
+        val held = placed(height).filter { it is Row && it.tab?.isCustom == true }
+        val slot = dragging(mx, my) { held.count { it.y + it.h / 2 < my } }
+        // after a drop, in its new place
         val entries = placed(height)
         val bottom = bottom(height)
         val selected = DmTabs.selected()
-        val hovered = if (!PopupMenu.isOpen()) at(entries, height, mx.toDouble(), my.toDouble()) else null
+        val hovered = if (!PopupMenu.isOpen() && slot == null) at(entries, height, mx.toDouble(), my.toDouble()) else null
         g.pose().pushPose()
         // over the game's chat lines; with the app there are none, and what the chat draws later goes over it
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
@@ -257,8 +261,16 @@ object ChatTabBar {
                         g.drawString(font, "+", SIDE - 11, e.y + 3, if (over) Theme.LIT else Theme.MUTED, true)
                     }
                 }
-                is Row -> row(g, font, e, e.tab === selected, e === hovered)
+                is Row -> {
+                    if (slot != null && e.tab === drag?.tab) g.fill(3, e.y, SIDE - 3, e.y + ROW, Theme.HOVER)
+                    row(g, font, e, e.tab === selected, e === hovered)
+                }
             }
+        }
+        // where a dragged channel would go
+        if (slot != null && held.isNotEmpty()) {
+            val y = held.getOrNull(slot)?.y ?: held.last().let { it.y + it.h }
+            g.fill(4, y - 1, SIDE - 4, y, Theme.YELLOW)
         }
         g.disableScissor()
         g.pose().popPose()
@@ -273,6 +285,7 @@ object ChatTabBar {
         val count = DmTabs.unread(tab)
         val unread = count > 0
         val player = tab != null && !tab.isCustom
+        val online = player && DmTabs.isOnline(tab!!.name)
         val color = when {
             hovered -> Theme.LIT
             // a player in the player list's color, open or not: the badge says what is unread
@@ -290,8 +303,8 @@ object ChatTabBar {
         }
         val textX: Int
         if (player) {
-            Slots.face(g, tab!!.name, 6, y + 2, FACE)
-            if (Parley.config.dmOnlineDots) onlineDot(g, 6 + FACE - 2, y + FACE, DmTabs.isOnline(tab.name))
+            PlayerRows.face(g, tab!!.name, 6, y + 2, FACE, online)
+            if (Parley.config.dmOnlineDots && online) onlineDot(g, 6 + FACE - 2, y + FACE, true)
             textX = 6 + FACE + 5
         } else {
             mark(g, font, tab, 6, y + 2, if (hovered) Theme.LIT else DmTabs.color(tab) ?: Theme.MUTED)
@@ -301,7 +314,10 @@ object ChatTabBar {
         val star = player && DmTabs.isFavorite(tab!!)
         val room = right - textX - if (star) font.width(STAR) + 3 else 0
         val label = Theme.fit(font, row.label, room)
-        if (player) {
+        if (player && !online) {
+            // offline: faded, as in the members list
+            g.drawString(font, label, textX, y + 2, PlayerRows.offline(color), false)
+        } else if (player) {
             g.drawString(font, NameColors.text(tab!!.name, label, null, Theme.MUTED), textX, y + 2, Theme.TEXT, true)
         } else {
             g.drawString(font, label, textX, y + 2, color, true)
@@ -401,10 +417,41 @@ object ChatTabBar {
         return true
     }
 
+    /** A channel pressed at [x], [y], not let go yet; [moving] once the mouse moved with it. */
+    private class Drag(val tab: DmTabs.Tab, val x: Double, val y: Double) {
+        var moving = false
+    }
+
+    private var drag: Drag? = null
+
+    /** Nothing held any more: the chat closed. */
+    fun letGo() {
+        drag = null
+    }
+
+    /**
+     * Each frame, the channel held: opened when let go where it was pressed, else dropped at [slot], how many of the
+     * channels are before the mouse. That slot while it moves, to show it; null otherwise.
+     */
+    private fun dragging(mx: Int, my: Int, slot: () -> Int): Int? {
+        val d = drag ?: return null
+        // the mouse is on something over the channels
+        val away = mx < -1000
+        if (!away && (abs(mx - d.x) > DRAG_PX || abs(my - d.y) > DRAG_PX)) d.moving = true
+        if (Input.leftHeld()) return if (d.moving && !away) slot() else null
+        drag = null
+        if (!d.moving) DmTabs.select(d.tab) else if (!away) DmTabs.moveChannel(d.tab, slot())
+        return null
+    }
+
+    /** How far the mouse goes with a channel held before it is a drag. */
+    private const val DRAG_PX = 4
+
     /** A click on a channel or a player, in the sidebar or the strip. */
     private fun press(tab: DmTabs.Tab?, mx: Double, my: Double, button: Int) {
         when (button) {
-            InputConstants.MOUSE_BUTTON_LEFT -> DmTabs.select(tab)
+            // a channel opens once let go: held and moved, it is dragged
+            InputConstants.MOUSE_BUTTON_LEFT -> if (tab?.isCustom == true) drag = Drag(tab, mx, my) else DmTabs.select(tab)
             InputConstants.MOUSE_BUTTON_MIDDLE -> if (tab != null) DmTabs.close(tab)
             InputConstants.MOUSE_BUTTON_RIGHT -> PopupMenu.open(tab?.let { DmTabs.label(it) } ?: GLOBAL, items(tab), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
         }
@@ -458,10 +505,14 @@ object ChatTabBar {
 
     private const val TAB_LABEL = 80
 
-    /** A channel's icon or letter at [x], [y], in [color]. */
+    /** A channel's icon, the one picked for it or else its letter, at [x], [y], in [color]. */
     fun mark(g: GuiGraphics, font: Font, tab: DmTabs.Tab?, x: Int, y: Int, color: Int) {
         val icon = stripIcon(tab)
-        if (icon != null) icon.draw(g, x, y, 1, color) else g.drawString(font, letter(tab!!), x + 1, y, color, true)
+        if (icon != null) {
+            icon.draw(g, x, y, 1, color)
+        } else if (!ChannelIcon.draw(g, tab!!.custom!!.icon, x, y, color)) {
+            g.drawString(font, letter(tab), x + 1, y, color, true)
+        }
     }
 
     /** A built-in channel's icon; null for one that has a letter, or a player, who has a face. */
@@ -477,7 +528,7 @@ object ChatTabBar {
 
     private fun stripIconWidth(font: Font, tab: DmTabs.Tab?): Int = when {
         stripIcon(tab) != null -> 9
-        tab!!.isCustom -> font.width(letter(tab)) + 1
+        tab!!.isCustom -> if (tab.custom!!.icon.isNotEmpty() && ChannelIcon.known(tab.custom.icon)) ChannelIcon.SIZE else font.width(letter(tab)) + 1
         else -> FACE
     }
 
@@ -488,8 +539,10 @@ object ChatTabBar {
         if (my < TAB_TOP || !onStrip(mx, my) || mx >= stripRight()) null else tabs.firstOrNull { mx >= it.x && mx < it.x + it.w }
 
     private fun strip(g: GuiGraphics, font: Font, mx: Int, my: Int) {
+        val held = stripTabs(font).filter { it.row.tab?.isCustom == true }
+        val slot = dragging(mx, my) { held.count { it.x + it.w / 2 < mx } }
         val tabs = stripTabs(font)
-        val hovered = if (PopupMenu.isOpen()) null else stripAt(tabs, mx.toDouble(), my.toDouble())
+        val hovered = if (PopupMenu.isOpen() || slot != null) null else stripAt(tabs, mx.toDouble(), my.toDouble())
         val bottom = ChatFrame.HEADER
         ChatFrame.scissor(g, 0, 0, stripRight(), bottom)
         for (t in tabs) {
@@ -503,8 +556,9 @@ object ChatTabBar {
             if (tab == null || tab.isCustom) {
                 mark(g, font, tab, x, TAB_TOP + 4, if (lit) Theme.LIT else DmTabs.color(tab) ?: if (open) Theme.TEXT else Theme.MUTED)
             } else {
-                Slots.face(g, tab.name, x, TAB_TOP + 4, FACE)
-                if (Parley.config.dmOnlineDots && DmTabs.isOnline(tab.name)) onlineDot(g, x + FACE - 2, TAB_TOP + 4 + FACE - 2, true)
+                val online = DmTabs.isOnline(tab.name)
+                PlayerRows.face(g, tab.name, x, TAB_TOP + 4, FACE, online)
+                if (Parley.config.dmOnlineDots && online) onlineDot(g, x + FACE - 2, TAB_TOP + 4 + FACE - 2, true)
             }
             x += stripIconWidth(font, tab) + 4
             if (open) {
@@ -513,6 +567,11 @@ object ChatTabBar {
                 x += font.width(label) + 4
             }
             if (DmTabs.unread(tab) > 0) count(g, font, tab, x, TAB_TOP + 4)
+        }
+        // where a dragged channel would go
+        if (slot != null && held.isNotEmpty()) {
+            val x = held.getOrNull(slot)?.x ?: held.last().let { it.x + it.w + 1 }
+            g.fill(x - 1, TAB_TOP, x, bottom, Theme.YELLOW)
         }
         g.disableScissor()
         // the search, unless its box is there, and Parley's settings

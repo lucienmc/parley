@@ -108,6 +108,11 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
   dimmed game, text with its shadow, the open channel as the game's lists pick a row (`Theme.well`), the input a text
   box of its own, unread counts yellow, channels by icon or letter (`ChatTabBar.mark`). `Theme.gameLook` is on while the
   chat app is open, in either look, for the controls Pane draws. No accent, no greys of Pane's.
+- **Snapped lists** (`chatWindowSnap`): the channels and the members at the screen's sides, the window only the messages.
+  Both are drawn, clicked and scrolled between `ChatFrame.lists()` and `messages()`, which give them the screen as
+  their frame; anything else asking `ChatFrame.x/y/w/h` gets the window.
+- **Channels** have an icon (`ChannelIcon`: one of Pane's or an item) or a letter, and an order (`ChannelOrder`), dragged
+  in the sidebar or the strip: a channel opens on letting go, not on the press. The open one's color tints the columns.
 - **Layers.** Drawn in this order, later on top: message pane, sidebar, members list, the docked card, the hover
   card, a link's card, the popup menu, the palette. Overlays also translate z (cards, menus and palette 400, the player list 500)
   so depth testing keeps them over anything drawn after them.

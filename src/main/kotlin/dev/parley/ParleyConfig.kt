@@ -104,12 +104,15 @@ class ParleyConfig {
     /** The open chat as a window in the screen's middle, the game around it, instead of the whole screen. */
     var chatWindow = false
 
-    /** That window's size, in percent of the screen's: 40 to 100. */
-    var chatWindowWidth = 70
+    /** With the window, the channels and the members at the screen's sides, full height; the window only has the messages. */
+    var chatWindowSnap = false
+
+    /** That window's size, in the game's own pixels, so it follows the GUI scale; never more than the screen. */
+    var windowWidth = 560
 
     /** How opaque the open chat's background is, in percent: lower to see more of the game through it. */
     var chatOpacity = 88
-    var chatWindowHeight = 75
+    var windowHeight = 340
 
     /** The open chat's messages, in percent of the game's text size: 50 to 200. */
     var textSize = 100
@@ -170,6 +173,9 @@ class ParleyConfig {
     /** Members list folded to faces, by its corner button. */
     var membersNarrow = false
 
+    /** Unfolded by it: names even where that leaves the messages less room than they'd keep. */
+    var membersWide = false
+
     /** Members list groups folded, by their heading. */
     var membersFolded: MutableList<String> = ArrayList()
 
@@ -188,13 +194,18 @@ class ParleyConfig {
         var servers: String = "",
         /** Its color, a name of [dev.parley.ui.ChannelColors]; empty for one picked by its place. */
         var color: String = "",
+        /** What stands for it, see [dev.parley.ui.ChannelIcon]: an icon of Pane's or an item of the game's; empty for [short]. */
+        var icon: String = "",
     ) {
-        fun copy() = ChatTab(name, short, enabled, pattern, switch, badge, servers, color)
+        fun copy() = ChatTab(name, short, enabled, pattern, switch, badge, servers, color, icon)
 
         fun serverList(): List<String> = servers.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
     }
 
     var chatTabs: MutableList<ChatTab> = ArrayList()
+
+    /** The channels' names as dragged in the sidebar, Global aside, which is first; see [dev.parley.chat.ChannelOrder]. */
+    var channelOrder: MutableList<String> = ArrayList()
 
     /** A kind of server line hidden from the chat: whatever its regex finds in the line, formatting stripped. */
     class ChatFilter(var name: String = "", var enabled: Boolean = true, var pattern: String = "") {

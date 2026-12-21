@@ -22,4 +22,17 @@ class MembersPanelTest {
     fun nickedKeepsItsRank() {
         assertEquals("Elite", MembersPanel.rankOf("[Elite] CoolNick", "Bob"))
     }
+
+    @Test
+    fun foldsByItselfWithoutRoom() {
+        assertEquals(110, MembersPanel.width(110, 110, 110, false))
+        assertEquals(14, MembersPanel.width(80, 80, 110, false))
+        assertEquals(0, MembersPanel.width(5, 5, 110, false))
+    }
+
+    @Test
+    fun unfoldedByHandTakesFromTheMessages() {
+        assertEquals(110, MembersPanel.width(80, 200, 110, false))
+        assertEquals(14, MembersPanel.width(80, 200, 110, true))
+    }
 }

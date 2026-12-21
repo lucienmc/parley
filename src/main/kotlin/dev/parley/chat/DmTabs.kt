@@ -7,6 +7,7 @@ import dev.parley.api.Channel
 import dev.parley.api.Plugins
 import dev.parley.compat.Game
 import dev.parley.ui.ChannelColors
+import dev.parley.ui.ChatTabBar
 import dev.parley.ui.ChatPeek
 import dev.parley.ui.DmFeed
 import net.minecraft.ChatFormatting
@@ -100,9 +101,23 @@ object DmTabs {
     @JvmField
     val ads = Tab("Spam", ParleyConfig.ChatTab("Spam", "S", true, "", "", false, ""))
 
-    /** The channels: the config's tabs here, then Ads. */
-    fun channels(): List<Tab> =
-        here() + listOfNotNull(server.takeIf { serverOn() }) + channelTabs().filter { it.channel!!.shown() } + listOfNotNull(ads.takeIf { Ads.channel() })
+    /** The channels as the player ordered them; else the config's tabs here, Server, other mods', then Ads. */
+    fun channels(): List<Tab> {
+        val all = here() + listOfNotNull(server.takeIf { serverOn() }) + channelTabs().filter { it.channel!!.shown() } + listOfNotNull(ads.takeIf { Ads.channel() })
+        val order = Parley.config.channelOrder
+        if (order.isEmpty()) return all
+        val names = ChannelOrder.arrange(all.map { it.name }, order)
+        return all.sortedBy { names.indexOf(it.name) }
+    }
+
+    /** The channel dropped before the [slot]th shown, or at the end; saved in the config. */
+    fun moveChannel(tab: Tab, slot: Int) {
+        val shown = channels()
+        val from = shown.indexOf(tab)
+        if (from < 0 || slot == from || slot == from + 1) return
+        Parley.config.channelOrder = ChannelOrder.moved(shown.map { it.name }, Parley.config.channelOrder, from, slot).toMutableList()
+        Parley.config.save()
+    }
 
     /** The config's tabs, again after it changed: unread counts kept by name. */
     fun reload(config: ParleyConfig) {
@@ -588,7 +603,10 @@ object DmTabs {
         isChatOpen = open
         // what came while it was closed is read now, on the channel it opens on
         if (open) read(selected())
-        if (!open) PopupMenu.close()
+        if (!open) {
+            PopupMenu.close()
+            ChatTabBar.letGo()
+        }
         if (was != filtering()) refresh()
     }
 

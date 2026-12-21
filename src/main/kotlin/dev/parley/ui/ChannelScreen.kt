@@ -35,6 +35,7 @@ class ChannelScreen(
     private var servers: EditBox? = null
     private var badge = editing?.badge ?: true
     private var color = editing?.color ?: ""
+    private var icon = editing?.icon ?: ""
 
     /** Where the color button is, for its swatch. */
     private var colorY = -1
@@ -43,13 +44,18 @@ class ChannelScreen(
     private val w get() = minOf(260, width - 40)
     private val left get() = (width - w) / 2
 
+    /** The color's place and the icon's, side by side. */
+    private val half get() = (w - 6) / 2
+
     override fun init() {
+        // what was typed, back after picking an icon or a resize
+        val typed = fields.associate { it.label to it.box.value }
         fields.clear()
         var y = 44
         fun field(label: String, help: String, value: String, max: Int = 256): EditBox {
             val box = FlatField(font, left, y + 10, w, 16, Component.literal(label))
             box.setMaxLength(max)
-            box.value = value
+            box.value = typed[label] ?: value
             addRenderableWidget(box)
             fields += Field(label, help, box)
             y += 40
@@ -65,9 +71,14 @@ class ChannelScreen(
             servers = field("Servers", "Where it is there, comma-separated, as the server names them; empty: all", editing?.servers ?: "")
             colorY = y
             addRenderableWidget(
-                FlatButton(left, y, w - 26, 20, colorLabel()) { b ->
+                FlatButton(left, y, half - 24, 20, colorLabel()) { b ->
                     color = ChannelColors.next(color)
                     b.message = colorLabel()
+                },
+            )
+            addRenderableWidget(
+                FlatButton(left + w - half, y, half - 24, 20, Component.literal("Icon…")) {
+                    Input.open(IconScreen(this, icon, letter(), shownColor()) { icon = it })
                 },
             )
             y += 28
@@ -92,7 +103,10 @@ class ChannelScreen(
         setInitialFocus(fields.first().box)
     }
 
-    private fun colorLabel() = Component.literal("Color: " + ChannelColors.label(color))
+    private fun colorLabel() = Component.literal((if (color.isEmpty()) "Color: " else "") + if (color.isEmpty()) "auto" else ChannelColors.label(color))
+
+    /** The letter it has without an icon. */
+    private fun letter(): String = editing?.short?.ifBlank { null } ?: name?.value?.trim()?.take(1)?.uppercase()?.ifEmpty { null } ?: "?"
 
     /** The color it has, automatic or not: by its place among the channels, a new one's after the last. */
     private fun shownColor(): Int {
@@ -117,6 +131,8 @@ class ChannelScreen(
                 else -> ChatFilters.invalid(regex)?.let { "Not a valid regex: $it" }
             }
             if (error != null) return
+            // its place among the channels goes with its name
+            c.channelOrder.replaceAll { if (it == editing?.name) newName else it }
             // the config's own, not the sidebar's copy
             val tab = editing?.let { e -> c.chatTabs.firstOrNull { it.name == e.name } } ?: ParleyConfig.ChatTab().also { c.chatTabs += it }
             tab.name = newName
@@ -126,6 +142,7 @@ class ChannelScreen(
             tab.servers = servers!!.value.trim()
             tab.badge = badge
             tab.color = color
+            tab.icon = icon
             tab.enabled = true
         }
         c.save()
@@ -151,8 +168,14 @@ class ChannelScreen(
             g.drawString(font, f.label, left, f.box.y - 10, Theme.MUTED, false)
             g.drawString(font, Theme.fit(font, f.help, w), left, f.box.y + 18, Theme.FAINT, false)
         }
-        // the color's swatch, right of its button
-        if (colorY >= 0) g.fill(left + w - 20, colorY, left + w, colorY + 20, shownColor())
+        // the color's swatch and the icon, each right of its button
+        if (colorY >= 0) {
+            g.fill(left + half - 20, colorY, left + half, colorY + 20, shownColor())
+            Theme.well(g, left + w - 20, colorY, 20, 20)
+            if (!ChannelIcon.draw(g, icon, left + w - 18, colorY + 2, shownColor(), 16)) {
+                g.drawString(font, letter(), left + w - 10 - font.width(letter()) / 2, colorY + 6, shownColor(), true)
+            }
+        }
         error?.let { g.drawCenteredString(font, it, width / 2, height - 20, Theme.RED) }
         super.render(g, mx, my, delta)
     }

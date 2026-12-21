@@ -26,6 +26,7 @@ import dev.parley.script.Scripts
 import dev.parley.server.PresetProfile
 import dev.parley.server.Presets
 import dev.parley.ui.ChannelColors
+import dev.parley.ui.ChannelIcon
 import dev.parley.ui.ChatApp
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
@@ -223,14 +224,19 @@ object ParleySettings {
                     description = "Smaller, in the middle of the screen, the game around it not dimmed"
                     shownIf = ::app
                 }
-                slider("Window width", ParleyConfig::chatWindowWidth, 40..100) {
-                    format = ::percent
-                    description = "Of the screen's width"
+                toggle("Lists at the screen's sides", ParleyConfig::chatWindowSnap) {
+                    description = "Channels on the left edge, players on the right, full height; the window only has the messages"
+                    shownIf = { app() && Parley.config.chatWindow }
+                    keywords = listOf("snap", "dock", "sidebar", "members")
+                }
+                slider("Window width", ParleyConfig::windowWidth, 360..1200) {
+                    step = 10
+                    description = "In pixels of the game's interface: it follows the GUI scale, and never leaves the screen"
                     shownIf = { app() && Parley.config.chatWindow }
                 }
-                slider("Window height", ParleyConfig::chatWindowHeight, 40..100) {
-                    format = ::percent
-                    description = "Of the screen's height"
+                slider("Window height", ParleyConfig::windowHeight, 200..800) {
+                    step = 10
+                    description = "As its width"
                     shownIf = { app() && Parley.config.chatWindow }
                 }
                 slider("Background opacity", ParleyConfig::chatOpacity, 0..100) {
@@ -348,17 +354,17 @@ object ParleySettings {
             }
             section("Built-in channels") {
                 swatches("Global", ParleyConfig::globalColor, ChannelColors.all) {
-                    description = "Its # in the sidebar, and everyone's lines' stripe while playing"
+                    description = "Its icon in the sidebar, the open chat's tint, and everyone's lines' stripe while playing"
                     none = "Default"
                     keywords = listOf("color", "colour")
                 }
                 swatches("Server", ParleyConfig::serverColor, ChannelColors.all) {
-                    description = "Its # in the sidebar, and the server's own lines' stripe while playing"
+                    description = "Its icon in the sidebar, the open chat's tint, and the server's own lines' stripe while playing"
                     none = "Default"
                     keywords = listOf("color", "colour", "system")
                 }
                 swatches("Spam", ParleyConfig::spamColor, ChannelColors.all) {
-                    description = "Its # in the sidebar, and ads' stripe while playing, when they have a channel"
+                    description = "Its icon in the sidebar, the open chat's tint, and ads' stripe while playing, when they have a channel"
                     none = "Default"
                     keywords = listOf("color", "colour", "ads", "system")
                 }
@@ -380,7 +386,7 @@ object ParleySettings {
                     title = { it.name }
                     enabled = ChatTab::enabled
                     noun = "channel"
-                    key = { listOf(it.name, it.short, it.enabled, it.pattern, it.switch, it.badge, it.servers, it.color) }
+                    key = { listOf(it.name, it.short, it.enabled, it.pattern, it.switch, it.badge, it.servers, it.color, it.icon) }
                     copy = { it.copy() }
                 }) {
                     text("Name", ChatTab::name) { cleaner = { it.trim() } }
@@ -388,6 +394,12 @@ object ParleySettings {
                         description = "Shown for it while playing; its name's first letter if empty"
                         maxLength = 2
                         cleaner = { it.trim() }
+                    }
+                    text("Icon", ChatTab::icon) {
+                        description = "In place of the letter: an item's name, as diamond_sword, or an icon's, as star. Right-click the channel › Edit channel has them all to pick from"
+                        hint = "diamond_sword"
+                        cleaner = { ChannelIcon.clean(it) }
+                        check = { if (ChannelIcon.known(ChannelIcon.clean(it))) null else "No icon or item by that name" }
                     }
                     regex("Lines it shows", ChatTab::pattern) {
                         description = "Found anywhere in the line, formatting stripped: ^\\[L\\] for lines starting with [L]"
@@ -403,7 +415,7 @@ object ParleySettings {
                         cleaner = { it.trim() }
                     }
                     swatches("Color", ChatTab::color, ChannelColors.all) {
-                        description = "Its lines' stripe while playing, and its # in the sidebar"
+                        description = "Its lines' stripe while playing, its letter in the sidebar, and the open chat's tint"
                         none = "Automatic"
                     }
                     toggle("Unread badge", ChatTab::badge) {

@@ -55,6 +55,20 @@ import net.minecraft.resources.ResourceLocation
 object Game {
     private val mc get() = Minecraft.getInstance()
 
+    // from 1.19.3 the registries are in a class of their own
+    //? if <1.19.3 {
+    /*private val items get() = net.minecraft.core.Registry.ITEM
+    *///?} else {
+    private val items get() = net.minecraft.core.registries.BuiltInRegistries.ITEM
+    //?}
+
+    /** The item of that id ("diamond", "mod:thing"); null for none. */
+    fun item(id: String): net.minecraft.world.item.Item? =
+        net.minecraft.resources.ResourceLocation.tryParse(id)?.let { items.getOptional(it).orElse(null) }
+
+    /** Every item's id, the game's own without its namespace, in the game's order. */
+    fun itemIds(): List<String> = items.map { items.getKey(it).toString().removePrefix("minecraft:") }.filter { it != "air" }
+
     /** An empty chat screen, as T opens it. */
     //? if <1.21.9 {
     fun chatScreen(): ChatScreen = ChatScreen("")

@@ -243,8 +243,8 @@ object ChannelPalette {
             ChatTabBar.onlineDot(g, tx + 8, y + 10, DmTabs.isOnline(name))
             tx += 15
         } else {
-            g.drawString(font, "#", tx + 1, y + 4, DmTabs.color(e.tab) ?: Theme.FAINT, false)
-            tx += 12
+            ChatTabBar.mark(g, font, e.tab, tx, y + 3, DmTabs.color(e.tab) ?: Theme.MUTED)
+            tx += 15
         }
         val right = x1 - 5
         var room = right - tx

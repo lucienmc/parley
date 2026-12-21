@@ -26,6 +26,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
@@ -124,9 +125,16 @@ public abstract class ChatScreenMixin extends Screen {
         g.pose().pushPose();
         g.pose().translate(fx, fy, 0);
         ChatApp.render(g, font, fw, fh, lx, ly);
-        ChatTabBar.render(g, font, fh, lx, ly);
-        MembersPanel.render(g, font, fw, fh, lx, ly);
         g.pose().popPose();
+        // the lists, in the window or at the screen's sides
+        ChatFrame.lists();
+        int sx = covered ? -10000 : mx - ChatFrame.x, sy = covered ? -10000 : my - ChatFrame.y;
+        g.pose().pushPose();
+        g.pose().translate(ChatFrame.x, ChatFrame.y, 0);
+        ChatTabBar.render(g, font, ChatFrame.h, sx, sy);
+        MembersPanel.render(g, font, ChatFrame.w, ChatFrame.h, sx, sy);
+        g.pose().popPose();
+        ChatFrame.messages();
         UserCards.render(g, font, width, height, mx, my);
         UserCards.renderCompact(g, font, mx, my);
         LinkCard.render(g, font);
@@ -169,8 +177,8 @@ public abstract class ChatScreenMixin extends Screen {
         // an open menu first: it may lie over any panel
         double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
         // the palette over everything: a click anywhere is its own
-        if (ChannelPalette.click(mx, my, button) || PopupMenu.click(mx, my) || UserCards.click(mx, my, button) || ChatApp.click((ChatScreen) (Object) this, input, lx, ly, button) || ChatTabBar.click(font, ChatFrame.h, lx, ly, button)
-                || MembersPanel.click(ChatFrame.w, ChatFrame.h, lx, ly, button)) {
+        if (ChannelPalette.click(mx, my, button) || PopupMenu.click(mx, my) || UserCards.click(mx, my, button) || ChatApp.click((ChatScreen) (Object) this, input, lx, ly, button)
+                || parley$clickLists(mx, my, button)) {
             cir.setReturnValue(true);
             return;
         }
@@ -184,6 +192,26 @@ public abstract class ChatScreenMixin extends Screen {
         }
     }
 
+    /** A click on the channels or the members, in the window or at the screen's sides. */
+    @Unique
+    private boolean parley$clickLists(double mx, double my, int button) {
+        ChatFrame.lists();
+        double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
+        boolean used = ChatTabBar.click(font, ChatFrame.h, lx, ly, button) || MembersPanel.click(ChatFrame.w, ChatFrame.h, lx, ly, button);
+        ChatFrame.messages();
+        return used;
+    }
+
+    /** The wheel on the channels or the members. */
+    @Unique
+    private boolean parley$scrollLists(double mx, double my, double delta) {
+        ChatFrame.lists();
+        double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
+        boolean used = ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta);
+        ChatFrame.messages();
+        return used;
+    }
+
     /** The wheel over the sidebar or the members list scrolls them, not the chat. */
     //? if <1.20.2 {
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
@@ -193,7 +221,7 @@ public abstract class ChatScreenMixin extends Screen {
     private void parley$scrollPanels(double mx, double my, double dx, double delta, CallbackInfoReturnable<Boolean> cir) {
     *///?}
         double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
-        if (ChannelPalette.scroll(delta) || UserCards.scroll(mx, my, delta) || ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)
+        if (ChannelPalette.scroll(delta) || UserCards.scroll(mx, my, delta) || parley$scrollLists(mx, my, delta)
                 || ChatApp.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)) cir.setReturnValue(true);
     }
 
