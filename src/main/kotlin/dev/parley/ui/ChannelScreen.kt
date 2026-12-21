@@ -3,6 +3,8 @@ package dev.parley.ui
 import dev.pane.Ask
 import dev.pane.FlatButton
 import dev.pane.FlatField
+import dev.pane.Input
+import dev.pane.PaneScreen
 import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.ParleyConfig
@@ -23,7 +25,7 @@ class ChannelScreen(
     private val parent: Screen,
     private val editing: ParleyConfig.ChatTab?,
     private val global: Boolean = false,
-) : Screen(Component.literal(if (global) "Global" else if (editing == null) "New channel" else "Edit channel")) {
+) : PaneScreen(Component.literal(if (global) "Global" else if (editing == null) "New channel" else "Edit channel")) {
     private class Field(val label: String, val help: String, val box: EditBox)
 
     private val fields = ArrayList<Field>()
@@ -156,6 +158,6 @@ class ChannelScreen(
     }
 
     override fun onClose() {
-        minecraft!!.setScreen(parent)
+        Input.open(parent)
     }
 }

@@ -1,25 +1,27 @@
 package dev.parley.ui
 
+import com.mojang.blaze3d.platform.InputConstants
 import dev.pane.FlatArea
 import dev.pane.FlatField
 import dev.pane.Hits
+import dev.pane.Input
 import dev.pane.PixelIcon
 import dev.pane.PopupMenu
 import dev.pane.Slots
+import dev.pane.TextBox
 import dev.pane.Theme
 import dev.parley.chat.DmAlerts
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Notes
 import dev.parley.chat.Vibes
+import dev.parley.compat.Game
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
-import org.lwjgl.glfw.GLFW
 
 /**
  * A player's profile, as the whole card ([Mode.CARD], docked by the chat) or a DM tab's side ([Mode.SIDE]): who
@@ -44,12 +46,12 @@ class ProfileView(val name: String, private val mode: Mode) {
     }
     private val note = FlatArea(mc.font, 0, 0, mode.width - 2 * (if (mode == Mode.CARD) 8 else 5) - 12, "A note for yourself", 2, if (card) 5 else 8).apply {
         setCharacterLimit(256)
-        setValue(Notes.get(name) ?: "")
+        value = Notes.get(name) ?: ""
     }
     private val message: FlatField? = if (card && !me) FlatField(mc.font, 0, 0, 100, 16, "Message @$name").apply { setMaxLength(256) } else null
 
     /** The box that has the keys, if any. */
-    private var focused: AbstractWidget? = null
+    private var focused: TextBox? = null
     private var copiedAt = 0L
 
     // where it was drawn, in the pose's coordinates, and the pose's shift
@@ -90,7 +92,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         val rows = if (card) emptyList() else stats
         val rest = (if (card) stats.drop(3).map { "${it.label} ${it.value}" } else emptyList()) + f.server.lines
         val meta = if (rest.isEmpty()) emptyList() else font.split(Component.literal(rest.joinToString(" · ")), (inner / META).toInt()).take(if (card) 3 else 4)
-        val action = if (f.click != null) f.server.action ?: f.click.value else null
+        val action = if (f.click != null) f.server.action ?: Game.clickValue(f.click) else null
         val p = Plan(tiles, rows, meta, action)
         p.header = pad + (if (card) 24 else 72) + GAP
         val blocks = listOfNotNull(
@@ -296,7 +298,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         g.drawString(font, "›", cx + cw - 8, cy + 3, if (over) Theme.TEXT else Theme.MUTED, false)
         hits.add(cx, cy, cw, 14) {
             val click = f.click ?: return@add
-            mc.screen?.handleComponentClicked(Style.EMPTY.withClickEvent(click))
+            Game.click(Style.EMPTY.withClickEvent(click))
             if (card) UserCards.close()
         }
     }
@@ -332,15 +334,15 @@ class ProfileView(val name: String, private val mode: Mode) {
             }
         }
         blur()
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hits.click(mx - ox, my - oy)) return true
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && hits.click(mx - ox, my - oy)) return true
         return contains(mx, my)
     }
 
-    private fun focus(box: AbstractWidget) {
+    private fun focus(box: TextBox) {
         if (focused === box) return
-        focused?.isFocused = false
+        focused?.focus(false)
         focused = box
-        box.isFocused = true
+        box.focus(true)
         ChatApp.keysElsewhere(true)
     }
 
@@ -348,7 +350,7 @@ class ProfileView(val name: String, private val mode: Mode) {
     fun blur() {
         keep()
         val was = focused ?: return
-        was.isFocused = false
+        was.focus(false)
         focused = null
         ChatApp.keysElsewhere(false)
     }
@@ -362,9 +364,9 @@ class ProfileView(val name: String, private val mode: Mode) {
     /** A key while a box has them: Esc or Tab leave it; Enter leaves the nick, sends the message, breaks a note's line. */
     fun key(key: Int, scan: Int, mods: Int): Boolean {
         val box = focused ?: return false
-        val enter = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER
+        val enter = key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER
         when {
-            key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_TAB -> blur()
+            key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_TAB -> blur()
             enter && box === nick -> blur()
             enter && box === message -> send()
             else -> box.keyPressed(key, scan, mods)
@@ -385,7 +387,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         if (text.isEmpty()) return
         blur()
         DmTabs.message(name)
-        (mc.screen as? ChatScreen)?.handleChatInput(text, true)
+        (Input.screen() as? ChatScreen)?.handleChatInput(text, true)
         box.value = ""
         UserCards.close()
     }

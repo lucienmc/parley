@@ -1,8 +1,8 @@
 package dev.parley.chat
 
+import dev.parley.compat.Game
 import dev.parley.ui.ChatApp
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
-import net.minecraft.network.chat.Component
 
 /**
  * The chat app's lines, kept between sessions per account in [History]'s file, all of them (or as many days as
@@ -26,7 +26,7 @@ object ChatHistory {
 
     /** A line came: written with the next ones. */
     fun add(m: ChatApp.Msg) {
-        waiting += HistoryStore.ChatRow(m.at, m.session, m.reply, Component.Serializer.toJson(m.component))
+        waiting += HistoryStore.ChatRow(m.at, m.session, m.reply, Game.toJson(m.component))
     }
 
     fun tick(now: Long) {
@@ -51,7 +51,7 @@ object ChatHistory {
     fun restore() = History.use({ it.lastChat(RESTORED) }) { rows ->
         ChatApp.restore(
             rows.mapNotNull { r ->
-                val c = runCatching { Component.Serializer.fromJson(r.json) }.getOrNull() ?: return@mapNotNull null
+                val c = Game.fromJson(r.json) ?: return@mapNotNull null
                 ChatApp.Msg(c, null, r.time, r.reply, r.session)
             },
         )

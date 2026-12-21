@@ -3,6 +3,7 @@ package dev.parley.chat
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dev.parley.Parley
+import dev.parley.compat.Game
 import dev.parley.ui.NameColors
 import net.minecraft.client.Minecraft
 import java.nio.file.Files
@@ -33,7 +34,7 @@ object Players {
         val now = System.currentTimeMillis()
         if (now - lastScan < 1_000 || !Parley.active()) return
         lastScan = now
-        val players = mc.connection?.listedOnlinePlayers ?: return
+        val players = Game.listed() ?: return
         val known = known()
         for (info in players) {
             val name = info.profile.name

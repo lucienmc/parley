@@ -2,12 +2,13 @@ package dev.parley.script
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import dev.parley.api.Channel
 import dev.parley.Parley
-import dev.parley.chat.ChatFilters
-import dev.parley.chat.ChatLine
+import dev.parley.api.Channel
 import dev.parley.api.LineEvent
 import dev.parley.api.Plugins
+import dev.parley.chat.ChatFilters
+import dev.parley.chat.ChatLine
+import dev.parley.compat.Game
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
@@ -149,7 +150,7 @@ object Scripts {
         }
         define("notify") { a ->
             if (need("notify")) {
-                Minecraft.getInstance().gui.chat.addMessage(
+                Game.show(
                     Component.literal(Parley.PREFIX + a.firstOrNull()?.let(Context::toString)).withStyle(ChatFormatting.GRAY),
                 )
             }
@@ -159,7 +160,7 @@ object Scripts {
             val mc = Minecraft.getInstance()
             val text = a.firstOrNull()?.let(Context::toString)
             if (need("send") && text != null && mc.player != null) {
-                if (text.startsWith("/")) mc.player!!.connection.sendCommand(text.substring(1)) else mc.player!!.connection.sendChat(text)
+                if (text.startsWith("/")) Game.sendCommand(text.substring(1)) else Game.sendChat(text)
             }
             null
         }

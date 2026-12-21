@@ -2,8 +2,11 @@ package dev.parley.ui
 
 import dev.pane.FlatButton
 import dev.pane.FlatField
+import dev.pane.Input
+import dev.pane.PaneScreen
 import dev.pane.Theme
 import dev.parley.chat.ChatAccess
+import dev.parley.compat.Game
 import dev.parley.server.PresetMaker
 import dev.parley.server.PresetProfile
 import dev.parley.server.Presets
@@ -20,7 +23,7 @@ import net.minecraft.network.chat.Component
  * "Teach Parley this server's chat", from a line clicked in the chat: who sent it and what they said, started from a
  * guess, with how the chat's lines read by the result. Saved as a preset of the player's own for this server's address.
  */
-class PresetScreen(private val parent: Screen, line: Component) : Screen(Component.literal("This server's chat")) {
+class PresetScreen(private val parent: Screen, line: Component) : PaneScreen(Component.literal("This server's chat")) {
     private val text = ChatFormatting.stripFormatting(line.string) ?: ""
     private val chat = ChatAccess.get().`parley$messages`().map { ChatFormatting.stripFormatting(it.content().string) ?: "" }
     private val guess = PresetMaker.guess(text, names())
@@ -70,7 +73,7 @@ class PresetScreen(private val parent: Screen, line: Component) : Screen(Compone
         val preset = PresetMaker.preset(address!!.value, listOf(address!!.value.lowercase()), text, sender!!.value, message!!.value) ?: return
         val file = Presets.save(preset, address!!.value)
         onClose()
-        Minecraft.getInstance().gui.chat.addMessage(
+        Game.show(
             Component.literal(
                 if (file != null) "[Parley] Saved ${file.fileName}: ${ServerPreset.read(ServerPreset.write(preset)).addresses.joinToString()}. Edit it there for more"
                 else "[Parley] Could not save the preset, see the log",
@@ -79,7 +82,7 @@ class PresetScreen(private val parent: Screen, line: Component) : Screen(Compone
     }
 
     override fun onClose() {
-        minecraft!!.setScreen(parent)
+        Input.open(parent)
     }
 
     override fun render(g: GuiGraphics, mx: Int, my: Int, delta: Float) {

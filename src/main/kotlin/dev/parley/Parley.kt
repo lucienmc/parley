@@ -12,6 +12,7 @@ import dev.parley.chat.History
 import dev.parley.chat.Players
 import dev.parley.chat.Replacements
 import dev.parley.chat.Speakers
+import dev.parley.compat.Game
 import dev.parley.compat.ParleySettings
 import dev.parley.script.Scripts
 import dev.parley.server.Presets
@@ -25,7 +26,6 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
@@ -133,9 +133,9 @@ object Parley : ClientModInitializer {
             ChatApp.session = System.currentTimeMillis()
             DmTabs.connected()
         }
-        HudRenderCallback.EVENT.register(DmFeed::render)
-        HudRenderCallback.EVENT.register(ChatApp::renderHud)
-        HudRenderCallback.EVENT.register(ChatTabBar::renderHud)
+        Game.hud("dm_feed", DmFeed::render)
+        Game.hud("compact_chat", ChatApp::renderHud)
+        Game.hud("dm_widget", ChatTabBar::renderHud)
         ClientTickEvents.END_CLIENT_TICK.register { mc ->
             mc.player?.let { account = it.uuid.toString() }
             History.tick()

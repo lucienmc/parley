@@ -7,8 +7,16 @@ version = project.mod_version
 group = 'dev.parley'
 base { archivesName = 'parley-skyblock' }
 
-// Parley is the root project here, ':parley' in skyblocknet-economy
-def parley = findProject(':parley') ?: rootProject
+// Parley's 1.20.1 build: ':parley' in skyblocknet-economy, ':1.20.1' in Parley's own (Stonecutter's) build, where Pane
+// comes from the local Maven repository
+def parley = findProject(':parley') ?: project(':1.20.1')
+def pane = findProject(':pane')
+
+repositories {
+    mavenLocal {
+        content { includeGroup 'dev.pane' }
+    }
+}
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -17,7 +25,8 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     modImplementation "net.fabricmc:fabric-language-kotlin:${project.fabric_kotlin_version}"
 
-    implementation project(path: ':pane', configuration: 'namedElements')
+    if (pane != null) implementation project(path: ':pane', configuration: 'namedElements')
+    else modImplementation "dev.pane:pane:0.1.0+1.20.1"
     // installing this installs Parley (and Pane) too
     implementation project(path: parley.path, configuration: 'namedElements')
     include parley

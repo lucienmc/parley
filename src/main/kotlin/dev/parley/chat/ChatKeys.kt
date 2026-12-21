@@ -1,9 +1,9 @@
 package dev.parley.chat
 
+import com.mojang.blaze3d.platform.InputConstants
+import dev.pane.Input
 import dev.parley.Parley
 import net.minecraft.client.gui.components.EditBox
-import net.minecraft.client.gui.screens.Screen
-import org.lwjgl.glfw.GLFW
 
 /**
  * The chat's tab shortcuts, Ctrl+1 to 9 and Ctrl+Tab: the character their key press also makes is not text.
@@ -25,8 +25,8 @@ object ChatKeys {
      */
     @JvmStatic
     fun ctrlOnly(mods: Int): Boolean {
-        val ctrl = mods and GLFW.GLFW_MOD_CONTROL != 0 || Screen.hasControlDown()
-        val alt = mods and GLFW.GLFW_MOD_ALT != 0 || Screen.hasAltDown()
+        val ctrl = mods and Input.MOD_CONTROL != 0 || Input.ctrl()
+        val alt = mods and Input.MOD_ALT != 0 || Input.alt()
         return ctrl && !alt
     }
 

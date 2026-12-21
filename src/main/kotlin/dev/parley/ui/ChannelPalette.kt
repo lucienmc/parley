@@ -1,14 +1,15 @@
 package dev.parley.ui
 
+import com.mojang.blaze3d.platform.InputConstants
 import dev.pane.FlatField
 import dev.pane.Hits
+import dev.pane.Input
 import dev.pane.Slots
 import dev.pane.Theme
 import dev.parley.chat.DmTabs
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
-import org.lwjgl.glfw.GLFW
 
 /**
  * Ctrl+Space in the open chat: a box over it to go anywhere by typing, as Discord's Ctrl+K. Global, the channels,
@@ -42,7 +43,7 @@ object ChannelPalette {
         if (!ChatApp.focused()) return
         val f = FlatField(Minecraft.getInstance().font, 0, 0, W, FIELD_H, "Where to? # channels, @ players")
         f.setMaxLength(40)
-        f.isFocused = true
+        f.focus(true)
         f.setResponder { picked = 0 }
         field = f
         entriesFor = null
@@ -233,15 +234,15 @@ object ChannelPalette {
     fun key(key: Int, scan: Int, mods: Int): Boolean {
         val f = field ?: return false
         val list = entries()
-        val shift = mods and GLFW.GLFW_MOD_SHIFT != 0
+        val shift = mods and Input.MOD_SHIFT != 0
         when (key) {
-            GLFW.GLFW_KEY_ESCAPE -> if (f.value.isNotEmpty()) f.value = "" else close()
-            GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> pick(list, picked)
-            GLFW.GLFW_KEY_DOWN -> move(1, list.size)
-            GLFW.GLFW_KEY_UP -> move(-1, list.size)
-            GLFW.GLFW_KEY_TAB -> move(if (shift) -1 else 1, list.size)
-            GLFW.GLFW_KEY_PAGE_DOWN -> move(ROWS, list.size, wrap = false)
-            GLFW.GLFW_KEY_PAGE_UP -> move(-ROWS, list.size, wrap = false)
+            InputConstants.KEY_ESCAPE -> if (f.value.isNotEmpty()) f.value = "" else close()
+            InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> pick(list, picked)
+            InputConstants.KEY_DOWN -> move(1, list.size)
+            InputConstants.KEY_UP -> move(-1, list.size)
+            InputConstants.KEY_TAB -> move(if (shift) -1 else 1, list.size)
+            InputConstants.KEY_PAGEDOWN -> move(ROWS, list.size, wrap = false)
+            InputConstants.KEY_PAGEUP -> move(-ROWS, list.size, wrap = false)
             else -> f.keyPressed(key, scan, mods)
         }
         return true
@@ -263,13 +264,13 @@ object ChannelPalette {
     @JvmStatic
     fun click(mx: Double, my: Double, button: Int): Boolean {
         val f = field ?: return false
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hits.click(mx, my)) return true
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && hits.click(mx, my)) return true
         val (x0, y0, x1, y1) = box
         if (mx < x0 || mx >= x1 || my < y0 || my >= y1) {
             close()
         } else {
             f.mouseClicked(mx, my, button)
-            f.isFocused = true
+            f.focus(true)
         }
         return true
     }

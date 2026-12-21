@@ -1,6 +1,6 @@
 package dev.parley.ui
 
-import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.blaze3d.platform.InputConstants
 import dev.pane.FlatField
 import dev.pane.PopupMenu
 import dev.pane.ScrollBar
@@ -10,6 +10,7 @@ import dev.parley.Parley
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Players
 import dev.parley.chat.Vibes
+import dev.parley.compat.Game
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -18,7 +19,6 @@ import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import net.minecraft.world.scores.PlayerTeam
-import org.lwjgl.glfw.GLFW
 
 /**
  * While chatting, the players on the chat's right, as Discord's members list: favorites, then each rank as its
@@ -75,9 +75,8 @@ object MembersPanel {
     @JvmStatic
     fun width(screen: Int): Int {
         if (!shown()) return 0
-        val chat = Minecraft.getInstance().gui.chat
         // the chat app's pane keeps a readable width; the game's chat its own
-        val chatRight = if (ChatApp.focused()) ChatTabBar.sideWidth() + 240 else ChatTabBar.chatShift() + 8 + Mth.ceil(chat.width * chat.scale)
+        val chatRight = if (ChatApp.focused()) ChatTabBar.sideWidth() + 240 else ChatTabBar.chatShift() + 8 + Mth.ceil(Game.chatWidth() * Game.chatScale())
         val room = screen - chatRight - 4
         return when {
             dmTab() != null && room >= PROFILE && !Parley.config.membersNarrow -> PROFILE
@@ -107,7 +106,7 @@ object MembersPanel {
     private fun members(): List<Member> {
         val mc = Minecraft.getInstance()
         val me = mc.user.name
-        val players = mc.connection?.listedOnlinePlayers ?: return emptyList()
+        val players = Game.listed() ?: return emptyList()
         val online = players.filter { !it.profile.name.equals(me, ignoreCase = true) }
             .map { info ->
                 val name = info.profile.name
@@ -309,7 +308,7 @@ object MembersPanel {
         if (hovered) g.fill(x, y, x + w, y + ROW, Theme.HOVER)
         // offline: dimmed, as Discord's
         if (!m.online) {
-            RenderSystem.enableBlend()
+            Game.blend(true)
             g.setColor(1f, 1f, 1f, 0.4f)
         }
         Slots.face(g, m.name, x + 3, y + 2, FACE)
@@ -385,8 +384,8 @@ object MembersPanel {
         val row = at(entries, width - w, wide, height, mx, my) ?: return true
         val name = row.member.name
         when (button) {
-            GLFW.GLFW_MOUSE_BUTTON_LEFT -> UserCards.open(name)
-            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(DmTabs.nick(name) ?: name, PlayerMenu.menu(name), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
+            InputConstants.MOUSE_BUTTON_LEFT -> UserCards.open(name)
+            InputConstants.MOUSE_BUTTON_RIGHT -> PopupMenu.open(DmTabs.nick(name) ?: name, PlayerMenu.menu(name), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
         }
         return true
     }

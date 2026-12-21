@@ -2,6 +2,8 @@ package dev.parley.ui
 
 import dev.pane.FlatButton
 import dev.pane.FlatField
+import dev.pane.Input
+import dev.pane.PaneScreen
 import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.ParleyConfig
@@ -10,13 +12,13 @@ import dev.parley.chat.ChatAccess
 import dev.parley.chat.ChatFilters
 import dev.parley.chat.ChatLine
 import dev.parley.chat.FilterSuggest
+import dev.parley.compat.Game
 import net.minecraft.ChatFormatting
 import net.minecraft.client.GuiMessage
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.EditBox
-import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import java.util.TreeSet
@@ -28,7 +30,7 @@ import java.util.regex.PatternSyntaxException
  * chat's lines it would hide, then the regex to edit and the filter's name. Saved as one of the chat filters.
  */
 class FilterScreen @JvmOverloads constructor(private val parent: Screen, message: GuiMessage, private val actionBar: Boolean = false) :
-    Screen(Component.literal(if (actionBar) "Show lines like this in the action bar" else "Hide lines like this")) {
+    PaneScreen(Component.literal(if (actionBar) "Show lines like this in the action bar" else "Hide lines like this")) {
     /** How many of the chat's lines a regex finds, and of those how many players wrote. */
     private class Count(val lines: Int, val players: Int, val samples: List<String>, val error: String?)
 
@@ -77,7 +79,7 @@ class FilterScreen @JvmOverloads constructor(private val parent: Screen, message
         for (s in suggestions) {
             ways += addRenderableWidget(
                 FlatButton(x, y, w - 100, 20, Component.empty()) { regex!!.value = s.regex }
-                    .also { it.setTooltip(Tooltip.create(Component.literal(s.regex))) },
+                    .also { it.tooltip(Component.literal(s.regex)) },
             )
             y += ROW
         }
@@ -141,14 +143,14 @@ class FilterScreen @JvmOverloads constructor(private val parent: Screen, message
         ChatAccess.get().`parley$remove` { p.matcher(strip(it.content())).find() }
         onClose()
         val gone = current.lines
-        minecraft!!.gui.chat.addMessage(
+        Game.show(
             Component.literal(Parley.PREFIX + "Hiding “$title”, $gone line" + (if (gone == 1) "" else "s") + " gone. Its settings change it")
                 .withStyle(ChatFormatting.GRAY),
         )
     }
 
     override fun onClose() {
-        minecraft!!.setScreen(parent)
+        Input.open(parent)
     }
 
     override fun render(g: GuiGraphics, mx: Int, my: Int, delta: Float) {

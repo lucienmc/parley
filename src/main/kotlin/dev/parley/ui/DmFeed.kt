@@ -1,11 +1,12 @@
 package dev.parley.ui
 
-import com.mojang.blaze3d.systems.RenderSystem
+import dev.pane.Input
 import dev.pane.Slots
 import dev.pane.Theme
 import dev.parley.Parley
 import dev.parley.chat.ChatLine
 import dev.parley.chat.DmTabs
+import dev.parley.compat.Game
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -57,9 +58,9 @@ object DmFeed {
         while (cards.size > CARDS) cards.removeFirst()
     }
 
-    fun render(g: GuiGraphics, delta: Float) {
+    fun render(g: GuiGraphics) {
         val mc = Minecraft.getInstance()
-        if (!Parley.config.dmOverlay || cards.isEmpty() || mc.screen is ChatScreen || ChatApp.compact() ||
+        if (!Parley.config.dmOverlay || cards.isEmpty() || Input.screen() is ChatScreen || ChatApp.compact() ||
             mc.options.chatVisibility().get() == ChatVisiblity.HIDDEN
         ) {
             return
@@ -69,14 +70,13 @@ object DmFeed {
         if (cards.isEmpty()) return
 
         val font = mc.font
-        val chat = mc.gui.chat
-        val scale = chat.scale.toFloat()
-        val width = ceil(chat.width / scale).toInt() + 8
+        val scale = Game.chatScale().toFloat()
+        val width = ceil(Game.chatWidth() / scale).toInt() + 8
         val opacity = mc.options.chatOpacity().get() * 0.9 + 0.1
         g.pose().pushPose()
         g.pose().translate(ChatTabBar.chatLeft().toFloat(), (ChatTabBar.chatTop(g.guiHeight()) - 2).toFloat(), 0f)
         g.pose().scale(scale, scale, 1f)
-        RenderSystem.enableBlend()
+        Game.blend(true)
         // newest lowest, right over the chat's own lines
         var bottom = 0
         for (c in cards.asReversed()) {
@@ -110,7 +110,7 @@ object DmFeed {
             }
             bottom = top - GAP
         }
-        RenderSystem.disableBlend()
+        Game.blend(false)
         g.pose().popPose()
     }
 }

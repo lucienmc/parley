@@ -5,6 +5,7 @@ import dev.parley.Parley
 import dev.parley.ParleyConfig
 import dev.parley.api.Channel
 import dev.parley.api.Plugins
+import dev.parley.compat.Game
 import dev.parley.ui.ChannelColors
 import dev.parley.ui.ChatPeek
 import dev.parley.ui.DmFeed
@@ -260,7 +261,7 @@ object DmTabs {
         }
         tab.messages.addLast(Stored(message, addedTime, tag))
         if (tab.messages.size > KEPT) tab.messages.removeFirst()
-        History.save(tab.name, Component.Serializer.toJson(message))
+        History.save(tab.name, Game.toJson(message))
         DmFeed.add(tab.name, message)
         // what you sent yourself isn't news
         if (line.type == ChatLine.Type.SENT) return
@@ -286,7 +287,7 @@ object DmTabs {
             val now = Minecraft.getInstance().gui.guiTicks
             val earlier = rows.mapNotNull { row ->
                 // null for a line this version can't read
-                runCatching { Component.Serializer.fromJson(row.json) }.getOrNull()?.let { Stored(it, now, null, row.time) }
+                Game.fromJson(row.json)?.let { Stored(it, now, null, row.time) }
             }
             tab.messages.addAll(0, earlier)
             while (tab.messages.size > KEPT) tab.messages.removeFirst()
@@ -398,7 +399,7 @@ object DmTabs {
             refusedHere.clear()
         }
         if (command.substringBefore(' ').lowercase() in refusedHere) return
-        connection.sendCommand(command)
+        Game.sendCommand(command)
         switchedAt = System.currentTimeMillis()
         switchSent = command.substringBefore(' ').lowercase()
     }

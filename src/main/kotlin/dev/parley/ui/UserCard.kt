@@ -1,5 +1,7 @@
 package dev.parley.ui
 
+import com.mojang.blaze3d.platform.InputConstants
+import dev.pane.Input
 import dev.pane.PixelIcon
 import dev.pane.PopupMenu
 import dev.pane.Slots
@@ -9,6 +11,7 @@ import dev.parley.chat.Notes
 import dev.parley.chat.Players
 import dev.parley.chat.Profiles
 import dev.parley.chat.Vibes
+import dev.parley.compat.Game
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -19,7 +22,6 @@ import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.world.scores.PlayerTeam
-import org.lwjgl.glfw.GLFW
 import java.util.Optional
 
 /**
@@ -32,7 +34,7 @@ object UserCards {
     /** What there is to show of [name]. */
     class Facts(val name: String) {
         private val mc = Minecraft.getInstance()
-        val info: PlayerInfo? = mc.connection?.listedOnlinePlayers?.firstOrNull { it.profile.name.equals(name, ignoreCase = true) }
+        val info: PlayerInfo? = Game.listed()?.firstOrNull { it.profile.name.equals(name, ignoreCase = true) }
         val online = info != null
         val nick = DmTabs.nick(name)
         val color: Int = info?.let { NameColors.listColors(listed(it), name)?.first() } ?: Players.color(name) ?: Theme.TEXT
@@ -273,7 +275,7 @@ object UserCards {
     @JvmStatic
     fun open(name: String) {
         val mc = Minecraft.getInstance()
-        if (mc.screen !is ChatScreen) mc.setScreen(ChatScreen(""))
+        if (Input.screen() !is ChatScreen) Input.open(Game.chatScreen())
         card?.blur()
         card = ProfileView(name, ProfileView.Mode.CARD)
     }
@@ -335,7 +337,7 @@ object UserCards {
         val small = hover
         if (small != null && hoverRect()?.has(mx, my) == true) {
             hover = null
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) open(small.name)
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) open(small.name)
             return true
         }
         val c = card ?: return false
@@ -364,7 +366,7 @@ object UserCards {
     @JvmStatic
     fun key(key: Int, scan: Int, mods: Int): Boolean {
         typing()?.let { return it.key(key, scan, mods) }
-        if (key == GLFW.GLFW_KEY_ESCAPE && card != null) {
+        if (key == InputConstants.KEY_ESCAPE && card != null) {
             close()
             return true
         }

@@ -2,11 +2,11 @@ package dev.parley.chat
 
 import dev.parley.Parley
 import dev.parley.ParleyConfig
+import dev.parley.compat.Game
 import dev.parley.ui.DmToast
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
-import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.sounds.SoundEvents
 import java.io.IOException
 
@@ -36,7 +36,6 @@ object DmAlerts {
     fun tick() {
         if (missed == 0 || System.currentTimeMillis() < quietUntil) return
         DmToast.notice(
-            Minecraft.getInstance().toasts,
             "$missed new DM" + if (missed == 1) "" else "s",
             "Waiting in your chat tabs",
         )
@@ -53,11 +52,11 @@ object DmAlerts {
             if (now < quietUntil) {
                 missed++
             } else {
-                DmToast.show(mc.toasts, from, title, message)
+                DmToast.show(from, title, message)
                 // one ping for a burst
                 if (c.dmSound && now - lastSound > SOUND_EVERY_MS) {
                     lastSound = now
-                    mc.soundManager.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6f))
+                    Game.uiSound(SoundEvents.NOTE_BLOCK_PLING, 1.6f)
                 }
             }
         }

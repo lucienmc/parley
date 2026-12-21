@@ -19,7 +19,6 @@ import dev.parley.server.PresetProfile
 import dev.parley.server.Presets
 import dev.parley.ui.ChannelColors
 import dev.parley.ui.ChatApp
-import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import java.nio.file.Files
@@ -52,7 +51,7 @@ object ParleySettings {
         else -> "$d days"
     }
 
-    private fun open(path: Path) = Util.getPlatform().openFile(path.toFile())
+    private fun open(path: Path) = Game.open(path.toFile())
 
     private fun regexCheck(s: String): String? = ChatFilters.invalid(s)?.let { "Not a valid regex: $it" }
 
@@ -145,7 +144,7 @@ object ParleySettings {
                     description = "This account's chat lines and conversations, all of them. Open tabs stay"
                     confirm = true
                 }
-                action("Where it's kept", "Open folder", { Util.getPlatform().openFile(Parley.dataRoot.toFile()) }) {
+                action("Where it's kept", "Open folder", { Game.open(Parley.dataRoot.toFile()) }) {
                     description = "The game folder's parley/: a folder per account, history.db (SQLite) in each"
                     keywords = listOf("logs", "history", "database", "sqlite")
                 }

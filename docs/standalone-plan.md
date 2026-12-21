@@ -143,5 +143,8 @@ and the end of phase 3:
 Build note: `gradle.properties` pins `/usr/lib/jvm/java-25-openjdk`, right on Linux. On Windows pass
 `-Dorg.gradle.java.home=<jdk 25>`.
 
-Next: phase 5 (Stonecutter, Pane first; pick versions), phase 6 (redesign: ask what is disliked; settings groups;
-README, Modrinth, examples).
+Phase 5, builds: Pane and Parley build with Stonecutter for 1.19.2, 1.20.1, 1.21.1, 1.21.11 and 26.4.1, `src/` at
+1.20.1 (see CLAUDE.md's Build). All compile and pass the tests; only 1.20.1 has been played. Left of phase 5: launch
+each version in game (mixin targets, drawing on 1.21.6+ and 26), then CI.
+
+Next: phase 6 (redesign: ask what is disliked; settings groups; README, Modrinth, examples).

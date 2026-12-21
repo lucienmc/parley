@@ -1,13 +1,16 @@
 package dev.parley.ui
 
 import dev.pane.ScrollBar
+import dev.pane.Slots
 import dev.pane.Theme
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Vibes
+import dev.parley.compat.Game
+import dev.parley.mixin.PlayerTabOverlayAccess
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.components.PlayerFaceRenderer
+import net.minecraft.client.gui.components.PlayerTabOverlay
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
@@ -29,6 +32,16 @@ object TabList {
     @JvmStatic
     fun sort(players: List<PlayerInfo>): List<PlayerInfo> {
         return players.sortedBy { rank(it.profile.name) }
+    }
+
+    /** The players [overlay] lists, in the server's order and then [sort]'s. */
+    @JvmStatic
+    fun players(overlay: PlayerTabOverlay): List<PlayerInfo> {
+        //? if <1.20 {
+        /*return sort(PlayerTabOverlayAccess.`parley$ordering`().sortedCopy(Game.listed().orEmpty()))
+        *///?} else {
+        return (overlay as PlayerTabOverlayAccess).`parley$players`()
+        //?}
     }
 
     /** 0 for a favorite, 1 for whom you have a tab open with, 2 for anyone else. */
@@ -227,7 +240,7 @@ object TabList {
                 if (interactive && smx >= cx - 2 && smx < cx + cellW + 2 && smy >= cy && smy < cy + ROW && smy < bottom) {
                     g.fill(cx - 2, cy, cx + cellW + 2, cy + ROW, Theme.HOVER)
                 }
-                val score = objective?.let { board.getOrCreatePlayerScore(info.profile.name, it).score }
+                val score = objective?.let { Game.score(board, info.profile.name, it) }
                 drawCell(g, font, cells.getValue(info), cx, cy, cellW, pingW, score)
                 val r = intArrayOf(((cx - 2) * scale).toInt(), (maxOf(cy, top) * scale).toInt(), ((cx + cellW + 2) * scale).toInt(), (minOf(cy + ROW, bottom) * scale).toInt())
                 this.cells += r to info.profile.name
@@ -257,7 +270,7 @@ object TabList {
     /** One player: their face, name and notes cut to fit, their score if any, their ping on the right. */
     private fun drawCell(g: GuiGraphics, font: Font, cell: Cell, x: Int, y: Int, w: Int, pingW: Int, score: Int?) {
         val info = cell.info
-        PlayerFaceRenderer.draw(g, info.skinLocation, x, y + 1, FACE)
+        Slots.face(g, info.profile.name, x, y + 1, FACE)
         val nameW = w - FACE - 4 - pingW
         val text: FormattedText = if (cell.width <= nameW) cell.name else cut(font, cell.name, nameW)
         val color = if (info.gameMode == GameType.SPECTATOR) Theme.FAINT else Theme.TEXT

@@ -9,17 +9,29 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 ## Build, test, run
 
 ```sh
-./gradlew build                                        # Parley and parley-skyblock, with tests
-./gradlew test --tests 'dev.parley.ui.ChannelPaletteTest'
+./gradlew build                                        # every game version, and parley-skyblock, with tests
+./gradlew :1.21.11:build                               # one version: 1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.4.1
+./gradlew :1.20.1:test --tests 'dev.parley.ui.ChannelPaletteTest'
 ./gradlew :parley-skyblock:test                        # the skyblock.net preset against real lines
 ```
 
-- Builds alone, taking in `../pane` (its own repo) as `:pane`; Pane is bundled jar-in-jar.
-- `../skyblocknet-economy` takes this folder in as `:parley` and `skyblock/` as `:parley-skyblock`. It is what gets
-  played: its `dev/reload.sh` builds `skynet.jar` (which bundles Parley), installs it in the Modrinth profile
+- Multi-version with Stonecutter (`settings.gradle.kts`, `stonecutter.gradle.kts`, per version
+  `stonecutter.properties.toml`, the per-version build in `build.mc.gradle.kts`). `src/` is written for 1.20.1, the
+  active version: keep it there when committing. What changed between versions is either a rewrite in
+  `stonecutter.gradle.kts` (a moved class or name: `ResourceLocation`/`Identifier`, `GuiMessage`'s package and
+  `gui.hud` in 26, a record's accessors), a helper in `compat/Game` (Kotlin) or Pane (`Input`, `PaneScreen`,
+  `dev.pane.compat.GuiGraphics`, `Boxes`), or a `//? if` block. Mixins carry their blocks themselves: each handler a
+  header per version, one body. Jars land in `versions/<v>/build/libs/`.
+- Pane comes from `mavenLocal()` (`dev.pane:pane:0.1.0+<v>`): after changing Pane, `cd ../pane && ./gradlew
+  publishToMavenLocal`, then delete `.gradle/loom-cache/remapped_mods/remapped/dev/pane` here, or Loom keeps its
+  remapped copy of the old one. Pane is bundled jar-in-jar.
+- Not run in game yet on 1.19.2, 1.21.1, 1.21.11 or 26.4.1: they compile and pass the tests. Known gaps there:
+  middle-click on the game's own chat (app off) finds no line on 1.19.2 and from 1.21.9 (`parley$messageAt`).
+- `../skyblocknet-economy` takes this folder in as `:parley` and `skyblock/` as `:parley-skyblock`, on 1.20.1 only,
+  through the plain `build.gradle` (which builds `src/` as it is). It is what gets played: its `dev/reload.sh` builds
+  `skynet.jar` (which bundles Parley), installs it in the Modrinth profile
   `~/.local/share/ModrinthApp/profiles/Skyblock/mods` and hot-swaps it into a game started with JDWP on port 5005.
   Hot swap only changes method bodies: a new class, a new or changed mixin, a new field needs the game restarted.
-- `build.gradle` names its plugins without versions: they are in `settings.gradle`, used only when Parley is the root.
 - Tests are plain JUnit with no game running: keep logic worth testing in functions that take plain values
   (see `FilterSuggest`, `Ads.learn`, `ChannelPalette.score`, `MembersPanel.rankOf`).
 
@@ -59,7 +71,7 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 | `script/` | Scripts: the `.js` files of `config/parley/scripts/`, on Rhino with no Java visible and a time limit per call (`Sandbox`). `Scripts` gives them a `parley` object of the API; what sends or shows something is allowed per script in `config/parley/scripts.json`, off by default. `/parley reload` reads them again. Example: `examples/scripts/`. |
 | `chat/` | Logic, little drawing. `DmTabs` (tabs, channels, unread, what typed text is sent as), `ChatLine` (a parsed line), filters (`ChatFilters`, `FilterSuggest`, `ActionBarLines`, `Ads`, `ServerSenders`), memory (`History`/`HistoryStore` SQLite, `ChatHistory`, `Players`, `Profiles`, `Speakers`, `PacketSenders`: who a chat packet says sent a line), `Translate` (Ollama or DeepL), `DmAlerts`, `Prompts`, `Replacements`, `ChatKeys`. |
 | `ui/` | Drawing. `ChatApp` (the open chat's message pane, and the compact feed while playing), `ChatTabBar` (sidebar), `MembersPanel`, `UserCards` (in `UserCard.kt`)/`ProfileView` (player cards), `ChannelPalette` (Ctrl+Space), `TabList`/`TabListScreen` (player list), `ChatFrame` (where the app sits), dialogs (`FilterScreen`, `ChannelScreen`). |
-| `compat/` | Settings (`ParleySettings`, in Pane's settings kit; no Cloth Config) and Mod Menu. |
+| `compat/` | Settings (`ParleySettings`, in Pane's settings kit; no Cloth Config), Mod Menu, and `Game`: the game's chat, players, text and HUD asked the same way on every version. |
 | `src/main/java/dev/parley/mixin/` | Hooks into `ChatScreen`, `ChatComponent`, `KeyboardHandler`, `MouseHandler`, the player list and command suggestions. |
 
 ## How the open chat fits together

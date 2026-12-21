@@ -1,0 +1,32 @@
+# Each Minecraft version Parley is built for: its Fabric API and Mod Menu, the range of game versions the jar says
+# it runs on. Pane's build of the same version comes from the local Maven repository (../pane, publishToMavenLocal).
+mod.version = "0.1.0"
+deps.pane = "0.1.0"
+deps.fabric_loader = "0.16.14"
+deps.fabric_kotlin = "1.14.2+kotlin.2.4.21"
+loomx.loom_version = "1.19.7"
+
+["1.19.2"]
+mod.mc_compat = "1.19.2"
+deps.fabric_api = "0.77.0+1.19.2"
+deps.modmenu = "4.1.2"
+
+["1.20.1"]
+mod.mc_compat = "~1.20.1"
+deps.fabric_api = "0.92.12+1.20.1"
+deps.modmenu = "7.2.2"
+
+["1.21.1"]
+mod.mc_compat = ">=1.21 <=1.21.1"
+deps.fabric_api = "0.116.19+1.21.1"
+deps.modmenu = "11.0.3"
+
+["1.21.11"]
+mod.mc_compat = "1.21.11"
+deps.fabric_api = "0.141.7+1.21.11"
+deps.modmenu = "17.0.1"
+
+["26.4.1"]
+mod.mc_compat = "~26.4"
+deps.fabric_api = "0.170.0+26.4.1"
+deps.modmenu = "22.0.0-rc.3"

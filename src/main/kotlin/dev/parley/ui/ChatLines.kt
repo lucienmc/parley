@@ -1,6 +1,7 @@
 package dev.parley.ui
 
 import dev.pane.Theme
+import dev.parley.compat.Game
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
@@ -24,11 +25,11 @@ class ChatLines private constructor(private val g: GuiGraphics, left: Int, botto
 
     init {
         val mc = Minecraft.getInstance()
-        val scale = mc.gui.chat.scale.toFloat()
+        val scale = Game.chatScale().toFloat()
         val spacing = mc.options.chatLineSpacing().get()
         lineH = (9.0 * (spacing + 1.0)).toInt()
         textY = (-8.0 * (spacing + 1.0) + 4.0 * spacing).roundToInt()
-        width = ceil(mc.gui.chat.width / scale).toInt() + 8
+        width = ceil(Game.chatWidth() / scale).toInt() + 8
         background = mc.options.textBackgroundOpacity().get()
         g.pose().pushPose()
         // the point on screen, then the chat's scale from there

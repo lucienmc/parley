@@ -1,17 +1,20 @@
 package dev.parley.ui
 
+import com.mojang.blaze3d.platform.InputConstants
 import dev.pane.Ask
+import dev.pane.Input
 import dev.pane.PixelIcon
 import dev.pane.PopupMenu
 import dev.pane.Slots
 import dev.pane.Theme
 import dev.parley.Parley
-import dev.parley.api.Plugins
 import dev.parley.ParleyConfig
+import dev.parley.api.Plugins
 import dev.parley.chat.ActionBarLines
 import dev.parley.chat.Ads
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Prompts
+import dev.parley.compat.Game
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -20,7 +23,6 @@ import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.ChatVisiblity
-import org.lwjgl.glfw.GLFW
 
 /**
  * The chat as an app. While playing it stays out of the way: no column beside it, only the faces of who sent
@@ -51,7 +53,7 @@ object ChatTabBar {
     /** The sidebar's width, for what goes right of it. */
     fun sideWidth(): Int = SIDE
 
-    private fun chatting(): Boolean = Minecraft.getInstance().screen is ChatScreen
+    private fun chatting(): Boolean = Input.screen() is ChatScreen
 
     /** How far the chat moves right to make room for the sidebar: only while chatting. */
     @JvmStatic
@@ -88,9 +90,9 @@ object ChatTabBar {
      * favorites, each with a green dot while online, grey while not; after them, in words, how many DMs are
      * unread, and a teleport request waiting in # Server. In the bottom left corner, left of the hotbar.
      */
-    fun renderHud(g: GuiGraphics, tickDelta: Float) {
+    fun renderHud(g: GuiGraphics) {
         val mc = Minecraft.getInstance()
-        if (mc.options.hideGui || mc.player == null || chatting() || !shown() || !Parley.config.dmWidget) return
+        if (Game.hudHidden() || mc.player == null || chatting() || !shown() || !Parley.config.dmWidget) return
         // muted players quietly: no red ring for them
         val unread = DmTabs.tabs().filter { it.unread > 0 && !it.isCustom && !DmTabs.isMuted(it.name) }
         val favorites = Parley.config.favorites.filter { f -> unread.none { it.name.equals(f, ignoreCase = true) } }
@@ -123,7 +125,7 @@ object ChatTabBar {
         val target = if (active) 1f else IDLE_ALPHA
         fade += (target - fade) * 0.15f
         if (kotlin.math.abs(target - fade) < 0.01f) fade = target
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend()
+        Game.blend(true)
         g.setColor(1f, 1f, 1f, fade)
         // the box glows red while something is unread
         val pulse = (0.5 + 0.5 * kotlin.math.sin(System.currentTimeMillis() / 250.0)).toFloat()
@@ -397,24 +399,24 @@ object ChatTabBar {
         val entries = placed(height)
         // the gear by the server's name: Parley's settings
         val title = entries.firstOrNull { it is Title && my >= it.y && my < it.y + it.h }
-        if (title != null && mx >= SIDE - GEAR && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (title != null && mx >= SIDE - GEAR && button == InputConstants.MOUSE_BUTTON_LEFT) {
             val mc = Minecraft.getInstance()
-            mc.setScreen(Parley.settings(mc.screen))
+            Input.open(Parley.settings(Input.screen()))
             return true
         }
         // the + by CHANNELS: a new one
         val section = entries.firstOrNull { it is Section && it.add && my >= it.y && my < it.y + it.h }
-        if (section != null && mx >= SIDE - 14 && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (section != null && mx >= SIDE - 14 && button == InputConstants.MOUSE_BUTTON_LEFT) {
             val mc = Minecraft.getInstance()
-            mc.screen?.let { mc.setScreen(ChannelScreen(it, null)) }
+            Input.screen()?.let { Input.open(ChannelScreen(it, null)) }
             return true
         }
         val row = at(entries, height, mx, my) ?: return true
         val tab = row.tab
         when (button) {
-            GLFW.GLFW_MOUSE_BUTTON_LEFT -> DmTabs.select(tab)
-            GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> if (tab != null) DmTabs.close(tab)
-            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> PopupMenu.open(tab?.let { DmTabs.label(it) } ?: GLOBAL, items(tab), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
+            InputConstants.MOUSE_BUTTON_LEFT -> DmTabs.select(tab)
+            InputConstants.MOUSE_BUTTON_MIDDLE -> if (tab != null) DmTabs.close(tab)
+            InputConstants.MOUSE_BUTTON_RIGHT -> PopupMenu.open(tab?.let { DmTabs.label(it) } ?: GLOBAL, items(tab), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y)
         }
         return true
     }
@@ -423,7 +425,7 @@ object ChatTabBar {
 
     private fun items(tab: DmTabs.Tab?): List<PopupMenu.Item> {
         val mc = Minecraft.getInstance()
-        val screen = mc.screen
+        val screen = Input.screen()
         val serverToggle = PopupMenu.Item("Server messages in # Server", "#", checked = Parley.config.serverChannel) {
             Parley.config.serverChannel = !Parley.config.serverChannel
             Parley.config.save()
@@ -439,8 +441,8 @@ object ChatTabBar {
         }
         if (tab == null) {
             return listOf(
-                PopupMenu.Item("Edit Global…", "⚙") { screen?.let { mc.setScreen(ChannelScreen(it, null, global = true)) } },
-                PopupMenu.Item("Parley settings…", "⚙") { mc.setScreen(Parley.settings(screen)) },
+                PopupMenu.Item("Edit Global…", "⚙") { screen?.let { Input.open(ChannelScreen(it, null, global = true)) } },
+                PopupMenu.Item("Parley settings…", "⚙") { Input.open(Parley.settings(screen)) },
                 serverToggle,
             ) + actionBar
         }
@@ -471,7 +473,7 @@ object ChatTabBar {
         if (tab.isCustom) {
             val own = tab.custom!!
             return listOf(
-                PopupMenu.Item("Edit channel…", "⚙") { screen?.let { mc.setScreen(ChannelScreen(it, own)) } },
+                PopupMenu.Item("Edit channel…", "⚙") { screen?.let { Input.open(ChannelScreen(it, own)) } },
                 PopupMenu.Item("Unread badge", "●", checked = own.badge) {
                     Parley.config.chatTabs.firstOrNull { it.name == own.name }?.let { it.badge = !it.badge }
                     Parley.config.save()

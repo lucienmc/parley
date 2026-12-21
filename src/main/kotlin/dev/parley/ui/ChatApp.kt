@@ -1,11 +1,16 @@
 package dev.parley.ui
 
+import com.mojang.blaze3d.platform.InputConstants
 import dev.pane.Ask
 import dev.pane.FlatField
 import dev.pane.Hits
+import dev.pane.Input
 import dev.pane.PopupMenu
 import dev.pane.Slots
 import dev.pane.Theme
+import dev.pane.focus
+import dev.pane.press
+import dev.pane.type
 import dev.parley.Parley
 import dev.parley.ParleyConfig
 import dev.parley.chat.ActionBarLines
@@ -22,22 +27,19 @@ import dev.parley.chat.ServerSenders
 import dev.parley.chat.Speakers
 import dev.parley.chat.Translate
 import dev.parley.chat.Vibes
+import dev.parley.compat.Game
 import dev.parley.server.PresetProfile
 import net.minecraft.ChatFormatting
-import net.minecraft.client.GuiMessage
 import net.minecraft.client.GuiMessageTag
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.ChatScreen
-import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.entity.player.ChatVisiblity
-import org.lwjgl.glfw.GLFW
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -98,7 +100,7 @@ object ChatApp {
 
     /** Commands sent, from the chat or anywhere: what the server says right after answers them. */
     fun register() {
-        net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register { commandAt = System.currentTimeMillis() }
+        Game.onCommand { commandAt = System.currentTimeMillis() }
     }
     private val all = ArrayDeque<Msg>()
 
@@ -109,9 +111,9 @@ object ChatApp {
 
     /** The chat is open and drawn here. */
     @JvmStatic
-    fun focused(): Boolean = enabled() && Minecraft.getInstance().screen is ChatScreen
+    fun focused(): Boolean = enabled() && Input.screen() is ChatScreen
 
-    internal fun compact(): Boolean = enabled() && Parley.config.compactChat && Minecraft.getInstance().screen !is ChatScreen
+    internal fun compact(): Boolean = enabled() && Parley.config.compactChat && Input.screen() !is ChatScreen
 
     /** Whether the game's own chat lines are left undrawn, as drawn here instead. */
     @JvmStatic
@@ -127,7 +129,7 @@ object ChatApp {
         all.addLast(m)
         m.sender?.let {
             val style = nameStyle(m, it)
-            Profiles.saw(it, style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT), style.clickEvent, m.line?.rank)
+            Profiles.saw(it, Game.hoverText(style), style.clickEvent, m.line?.rank)
         }
         autoTranslate(m)
         while (all.size > KEPT) all.removeFirst()
@@ -208,17 +210,17 @@ object ChatApp {
     /** The keys to a box (the search, the find box), or with null back to the input. */
     @JvmStatic
     fun focusBox(box: EditBox?) {
-        focusedBox?.isFocused = false
+        focusedBox?.focus(false)
         focusedBox = if (focused()) box else null
-        focusedBox?.isFocused = true
-        input?.isFocused = focusedBox == null
+        focusedBox?.focus(true)
+        input?.focus(focusedBox == null)
     }
 
     /** The keys to a box not the chat's own (a card's), or with false back to the input. */
     @JvmStatic
     fun keysElsewhere(on: Boolean) {
         if (on) focusBox(null)
-        input?.isFocused = !on
+        input?.focus(!on)
     }
 
     /** [text] typed into the input where its cursor is, the keys back there. */
@@ -226,7 +228,7 @@ object ChatApp {
         val box = input ?: return
         focusBox(null)
         box.insertText(text)
-        box.isFocused = true
+        box.focus(true)
     }
 
     /** The keys to the message search, or back to the input. */
@@ -238,9 +240,9 @@ object ChatApp {
     fun searchKey(key: Int, scan: Int, mods: Int): Boolean {
         val box = focusedBox ?: return false
         when (key) {
-            GLFW.GLFW_KEY_ESCAPE -> if (box.value.isNotEmpty()) box.value = "" else focusBox(null)
-            GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_TAB -> focusBox(null)
-            else -> box.keyPressed(key, scan, mods)
+            InputConstants.KEY_ESCAPE -> if (box.value.isNotEmpty()) box.value = "" else focusBox(null)
+            InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_TAB -> focusBox(null)
+            else -> box.press(key, scan, mods)
         }
         return true
     }
@@ -250,7 +252,7 @@ object ChatApp {
     fun searchChar(codePoint: Int, mods: Int): Boolean {
         val box = focusedBox ?: return false
         if (!focused()) return false
-        for (c in Character.toChars(codePoint)) box.charTyped(c, mods)
+        for (c in Character.toChars(codePoint)) box.type(c, mods)
         return true
     }
 
@@ -754,7 +756,7 @@ object ChatApp {
         val x = sx(mx)
         val y = sy(my)
         val d = drawn.firstOrNull { y >= it.y && y < it.y + LINE && x >= it.x } ?: return null
-        return font.splitter.componentStyleAtWidth(d.seq, (x - d.x).toInt())
+        return Game.styleAt(font, d.seq, (x - d.x).toInt())
     }
 
     private fun msgAt(my: Double): Msg? {
@@ -864,11 +866,11 @@ object ChatApp {
         }
         // no preset reads this server's chat: this line can teach it
         if (Parley.profile() !is PresetProfile && mc.currentServer != null) {
-            sort += PopupMenu.Item("Teach Parley this chat…", "✎") { mc.setScreen(PresetScreen(screen, m.component)) }
+            sort += PopupMenu.Item("Teach Parley this chat…", "✎") { Input.open(PresetScreen(screen, m.component)) }
         }
         if (!m.player && !m.dm) {
             sort += PopupMenu.Item("In the action bar…", "▭") {
-                mc.setScreen(FilterScreen(screen, GuiMessage(0, m.component, null, m.tag), actionBar = true))
+                Input.open(FilterScreen(screen, Game.line(m.component, m.tag), actionBar = true))
             }
         }
 
@@ -883,7 +885,7 @@ object ChatApp {
             }
         }
         hide += PopupMenu.Item("Messages like this…", "⊘") {
-            mc.setScreen(FilterScreen(screen, GuiMessage(0, m.component, null, m.tag)))
+            Input.open(FilterScreen(screen, Game.line(m.component, m.tag)))
         }
         out += PopupMenu.separator()
         PopupMenu.sub("Sort as", "⚙", sort)?.let { out += it }
@@ -916,21 +918,21 @@ object ChatApp {
             return true
         }
         if (focusedBox != null) focusBox(null)
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && promptButtons.click(mx, my)) return true
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && promptButtons.click(mx, my)) return true
         if (mx < left() || mx >= right(width) || my >= bottom(height)) return false
         if (scroll > 0 && my >= bottom(height) - 14 && mx >= right(width) - 110) {
             scroll = 0
             return true
         }
         when (button) {
-            GLFW.GLFW_MOUSE_BUTTON_LEFT -> {
+            InputConstants.MOUSE_BUTTON_LEFT -> {
                 // a face or name: their card; a link; anywhere else, the start of a selection
                 if (nameHits.click(sx(mx), sy(my))) return true
                 val style = styleAt(mc.font, mx, my)
-                if (style == null || !(screen as Screen).handleComponentClicked(style)) press(mc.font, mx, my)
+                if (style == null || !Game.click(style)) press(mc.font, mx, my)
             }
-            GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> msgAt(my)?.let { mc.setScreen(FilterScreen(screen, GuiMessage(0, it.component, null, it.tag))) }
-            GLFW.GLFW_MOUSE_BUTTON_RIGHT -> msgAt(my)?.let {
+            InputConstants.MOUSE_BUTTON_MIDDLE -> msgAt(my)?.let { Input.open(FilterScreen(screen, Game.line(it.component, it.tag))) }
+            InputConstants.MOUSE_BUTTON_RIGHT -> msgAt(my)?.let {
                 PopupMenu.open(null, items(screen, it), mx.toInt() + ChatFrame.x, my.toInt() + ChatFrame.y) {
                     // what it changed shows at once
                     cacheKey = emptyList()
@@ -1030,7 +1032,7 @@ object ChatApp {
                 selTo = Pos(m, parts.lastIndex, parts.last().length)
                 dragging = false
             }
-            Screen.hasShiftDown() && selFrom != null && at != null -> selTo = at
+            Input.shift() && selFrom != null && at != null -> selTo = at
             else -> {
                 selFrom = at
                 selTo = at
@@ -1042,8 +1044,7 @@ object ChatApp {
     /** While the button is held: the selection to the text under the mouse, scrolling at the pane's edges. */
     private fun drag(font: Font, mx: Int, my: Int, bottom: Int) {
         if (!dragging) return
-        val window = Minecraft.getInstance().window.window
-        if (GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) {
+        if (!Input.leftHeld()) {
             dragging = false
             return
         }
@@ -1083,7 +1084,7 @@ object ChatApp {
     /** Ctrl+C with text selected and nothing selected in the input: it is copied. */
     @JvmStatic
     fun copyKey(key: Int, mods: Int, input: EditBox): Boolean {
-        if (!focused() || selection() == null || key != GLFW.GLFW_KEY_C || mods and GLFW.GLFW_MOD_CONTROL == 0) return false
+        if (!focused() || selection() == null || key != InputConstants.KEY_C || mods and Input.MOD_CONTROL == 0) return false
         if (input.highlighted.isNotEmpty()) return false
         Minecraft.getInstance().keyboardHandler.clipboard = selectionText()
         return true
@@ -1111,25 +1112,24 @@ object ChatApp {
     /** The compact panel's padding, inside its stripe. */
     private const val COMPACT_PAD = 4
 
-    fun renderHud(g: GuiGraphics, delta: Float) {
+    fun renderHud(g: GuiGraphics) {
         val mc = Minecraft.getInstance()
-        if (!compact() || mc.options.hideGui || mc.player == null) return
+        if (!compact() || Game.hudHidden() || mc.player == null) return
         val visibility = mc.options.chatVisibility().get()
         val height = g.guiHeight()
         if (visibility == ChatVisiblity.HIDDEN) {
             ChatTabBar.chatDrawnAt(0, CHAT_BOTTOM, CHAT_BOTTOM)
             return
         }
-        val chat = mc.gui.chat
         val font = mc.font
         val c = Parley.config
-        val scale = if (c.compactSize > 0) c.compactSize / 100f else chat.scale.toFloat()
-        val w = if (c.compactWidth > 0) c.compactWidth else chat.width
+        val scale = if (c.compactSize > 0) c.compactSize / 100f else Game.chatScale().toFloat()
+        val w = if (c.compactWidth > 0) c.compactWidth else Game.chatWidth()
         val now = System.currentTimeMillis()
         val shownMs = c.compactSeconds.coerceAtLeast(1) * 1000L
         val opacity = mc.options.chatOpacity().get() * 0.9 + 0.1
         val bgOpacity = mc.options.textBackgroundOpacity().get()
-        val maxLines = if (c.compactLines > 0) c.compactLines else chat.linesPerPage
+        val maxLines = if (c.compactLines > 0) c.compactLines else mc.gui.chat.linesPerPage
         val lineH = (9 * (mc.options.chatLineSpacing().get() + 1.0)).toInt()
 
         // the newest messages the global chat would show, still fresh
@@ -1209,7 +1209,7 @@ object ChatApp {
                 topEdge = edge
                 g.drawString(font, seq, indent + 2, y + (lineH - 8) / 2, (alpha shl 24) or 0xFFFFFF, false)
                 if (i == 0 && faced) {
-                    com.mojang.blaze3d.systems.RenderSystem.enableBlend()
+                    Game.blend(true)
                     g.setColor(1f, 1f, 1f, alpha / 255f)
                     Slots.face(g, m.sender!!, COMPACT_PAD + 2, y + (lineH - 8) / 2, 8)
                     g.setColor(1f, 1f, 1f, 1f)

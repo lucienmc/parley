@@ -2,6 +2,7 @@ package dev.parley.ui
 
 import dev.pane.Theme
 import dev.parley.chat.Players
+import dev.parley.compat.Game
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
@@ -109,7 +110,7 @@ object NameColors {
             while (i < s.length) {
                 if (s[i] == '§' && i + 1 < s.length) {
                     val f = ChatFormatting.getByCode(s[i + 1])
-                    if (f != null && f.isColor) legacy = TextColor.fromLegacyFormat(f)
+                    if (f != null) Game.legacyColor(f)?.let { legacy = it }
                     if (f == ChatFormatting.RESET) legacy = null
                     i += 2
                     continue

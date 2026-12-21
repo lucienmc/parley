@@ -1,11 +1,14 @@
 package dev.parley.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.parley.Parley;
 import dev.parley.api.Plugins;
+import dev.pane.PopupMenu;
 import dev.parley.chat.ChatAccess;
 import dev.parley.chat.ChatKeys;
 import dev.parley.chat.DmTabs;
 import dev.parley.chat.Replacements;
+import dev.parley.compat.Game;
 import dev.parley.ui.ChannelPalette;
 import dev.parley.ui.ChatApp;
 import dev.parley.ui.ChatFrame;
@@ -14,14 +17,12 @@ import dev.parley.ui.ChatTabBar;
 import dev.parley.ui.FilterScreen;
 import dev.parley.ui.MembersPanel;
 import dev.parley.ui.UserCards;
-import dev.pane.PopupMenu;
+import dev.pane.Input;
 import net.minecraft.client.GuiMessage;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,15 +30,35 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+//? if <1.20 {
+/*import com.mojang.blaze3d.vertex.PoseStack;
+*///?} else if <26 {
+import net.minecraft.client.gui.GuiGraphics;
+//?} else {
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
+*///?}
+//? if >=1.21.9 {
+/*import dev.pane.compat.Events;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+*///?}
 
 /** The DM tabs in the open chat, and what is typed in one sent to its player. */
 @Mixin(ChatScreen.class)
 public abstract class ChatScreenMixin extends Screen {
     @Shadow protected EditBox input;
     @Shadow private int historyPos;
+    //? if <26 {
     @Shadow net.minecraft.client.gui.components.CommandSuggestions commandSuggestions;
+    //?} else {
+    /*@Shadow private net.minecraft.client.gui.components.CommandSuggestions commandSuggestions;
+    *///?}
 
+    //? if <1.21 {
     @Shadow public abstract boolean handleChatInput(String typed, boolean addToHistory);
+    //?} else {
+    /*@Shadow public abstract void handleChatInput(String typed, boolean addToHistory);
+    *///?}
 
     /** While sending the corrected text, which isn't corrected again. */
     private boolean parley$corrected;
@@ -53,8 +74,16 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     /** The full-width bar under the input: none with the chat app, whose input sits in its own field. */
+    //? if <1.20 {
+    /*@ModifyArg(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/screens/ChatScreen;fill(Lcom/mojang/blaze3d/vertex/PoseStack;IIIII)V", ordinal = 0), index = 3)
+    *///?} else if <26 {
     @ModifyArg(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/GuiGraphics;fill(IIIII)V", ordinal = 0), index = 2)
+    //?} else {
+    /*@ModifyArg(method = "extractRenderState", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V", ordinal = 0), index = 2)
+    *///?}
     private int parley$noInputBar(int x2) {
         return ChatApp.focused() ? 2 : x2;
     }
@@ -66,8 +95,22 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     // first, so that command suggestions cover the tabs
+    //? if <1.20 {
+    /*@Inject(method = "render", at = @At("HEAD"))
+    private void parley$renderTabs(PoseStack raw, int mx, int my, float delta, CallbackInfo ci) {
+    *///?} else if <26 {
     @Inject(method = "render", at = @At("HEAD"))
-    private void parley$renderTabs(GuiGraphics g, int mx, int my, float delta, CallbackInfo ci) {
+    private void parley$renderTabs(GuiGraphics raw, int mx, int my, float delta, CallbackInfo ci) {
+    //?} else {
+    /*@Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void parley$renderTabs(GuiGraphicsExtractor raw, CallbackInfo ci) {
+        int mx = raw.mouseX(), my = raw.mouseY();
+    *///?}
+        //? if <1.20 || >=1.21.6 {
+        /*dev.pane.compat.GuiGraphics g = new dev.pane.compat.GuiGraphics(raw);
+        *///?} else {
+        GuiGraphics g = raw;
+        //?}
         ChatApp.layout(width, height, input);
         ChatKeys.guard(input);
         ChatPeek.render(g, height);
@@ -89,8 +132,22 @@ public abstract class ChatScreenMixin extends Screen {
         ChannelPalette.render(g, font, mx, my);
     }
 
+    //? if <1.20 {
+    /*@Inject(method = "render", at = @At("TAIL"))
+    private void parley$renderHint(PoseStack raw, int mx, int my, float delta, CallbackInfo ci) {
+    *///?} else if <26 {
     @Inject(method = "render", at = @At("TAIL"))
-    private void parley$renderHint(GuiGraphics g, int mx, int my, float delta, CallbackInfo ci) {
+    private void parley$renderHint(GuiGraphics raw, int mx, int my, float delta, CallbackInfo ci) {
+    //?} else {
+    /*@Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void parley$renderHint(GuiGraphicsExtractor raw, CallbackInfo ci) {
+        int mx = raw.mouseX(), my = raw.mouseY();
+    *///?}
+        //? if <1.20 || >=1.21.6 {
+        /*dev.pane.compat.GuiGraphics g = new dev.pane.compat.GuiGraphics(raw);
+        *///?} else {
+        GuiGraphics g = raw;
+        //?}
         // back in the pane, wherever another mod put it while drawing
         ChatApp.layout(width, height, input);
         // not under the completion list Tab opens on an empty input
@@ -98,8 +155,15 @@ public abstract class ChatScreenMixin extends Screen {
         ChatTabBar.renderCounter(g, font, input, width);
     }
 
+    //? if <1.21.9 {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void parley$clickTab(double mx, double my, int button, CallbackInfoReturnable<Boolean> cir) {
+    //?} else {
+    /*@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+    private void parley$clickTab(MouseButtonEvent event, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
+        double mx = event.x(), my = event.y();
+        int button = event.button();
+    *///?}
         // an open menu first: it may lie over any panel
         double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
         // the palette over everything: a click anywhere is its own
@@ -109,30 +173,41 @@ public abstract class ChatScreenMixin extends Screen {
             return;
         }
         // middle-click, or Alt+click, a line: hide lines like it. Right-click is Chat Patches' menu
-        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE || (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hasAltDown())) {
+        if (button == InputConstants.MOUSE_BUTTON_MIDDLE || (button == InputConstants.MOUSE_BUTTON_LEFT && Input.INSTANCE.alt())) {
             GuiMessage message = ChatAccess.get().parley$messageAt(mx, my);
             if (message != null) {
-                minecraft.setScreen(new FilterScreen(this, message));
+                Input.INSTANCE.open(new FilterScreen(this, message));
                 cir.setReturnValue(true);
             }
         }
     }
 
     /** The wheel over the sidebar or the members list scrolls them, not the chat. */
+    //? if <1.20.2 {
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void parley$scrollPanels(double mx, double my, double delta, CallbackInfoReturnable<Boolean> cir) {
+    //?} else {
+    /*@Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
+    private void parley$scrollPanels(double mx, double my, double dx, double delta, CallbackInfoReturnable<Boolean> cir) {
+    *///?}
         double lx = mx - ChatFrame.x, ly = my - ChatFrame.y;
         if (ChannelPalette.scroll(delta) || UserCards.scroll(mx, my, delta) || ChatTabBar.scroll(ChatFrame.h, lx, ly, delta) || MembersPanel.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)
                 || ChatApp.scroll(ChatFrame.w, ChatFrame.h, lx, ly, delta)) cir.setReturnValue(true);
     }
 
     // Ctrl+Tab and Ctrl+Shift+Tab, as browsers switch tabs; Tab alone still completes
+    //? if <1.21.9 {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void parley$cycleTabs(int key, int scan, int mods, CallbackInfoReturnable<Boolean> cir) {
+    //?} else {
+    /*@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
+    private void parley$cycleTabs(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        int key = event.key(), scan = Events.INSTANCE.scancode(event), mods = event.modifiers();
+    *///?}
         // a character comes right after its own key press, never after another; KeyboardHandlerMixin drops it
         ChatKeys.swallowChar = false;
         // Ctrl+Space: the palette, to go to a channel or a DM by typing; while open, every key is its own
-        if (key == GLFW.GLFW_KEY_SPACE && ChatKeys.ctrlOnly(mods) && ChatApp.focused()) {
+        if (key == InputConstants.KEY_SPACE && ChatKeys.ctrlOnly(mods) && ChatApp.focused()) {
             ChannelPalette.toggle();
             ChatKeys.swallowChar = true;
             cir.setReturnValue(true);
@@ -149,7 +224,7 @@ public abstract class ChatScreenMixin extends Screen {
         }
         if (ChatApp.focused()) {
             // Ctrl+F: the keys to the search box, or back to the input
-            if (key == GLFW.GLFW_KEY_F && ChatKeys.ctrlOnly(mods)) {
+            if (key == InputConstants.KEY_F && ChatKeys.ctrlOnly(mods)) {
                 ChatApp.focusSearch(!ChatApp.INSTANCE.getSearchFocused());
                 ChatKeys.swallowChar = true;
                 cir.setReturnValue(true);
@@ -166,22 +241,22 @@ public abstract class ChatScreenMixin extends Screen {
                 cir.setReturnValue(true);
                 return;
             }
-            if (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN) {
-                ChatApp.page(ChatFrame.h, key == GLFW.GLFW_KEY_PAGE_UP);
+            if (key == InputConstants.KEY_PAGEUP || key == InputConstants.KEY_PAGEDOWN) {
+                ChatApp.page(ChatFrame.h, key == InputConstants.KEY_PAGEUP);
                 cir.setReturnValue(true);
                 return;
             }
         }
-        if (key == GLFW.GLFW_KEY_TAB && hasControlDown() && Parley.active()) {
-            DmTabs.cycle(hasShiftDown() ? -1 : 1);
+        if (key == InputConstants.KEY_TAB && Input.INSTANCE.ctrl() && Parley.active()) {
+            DmTabs.cycle(Input.INSTANCE.shift() ? -1 : 1);
             ChatKeys.swallowChar = true;
             ChatKeys.shortcutUsed(input);
             cir.setReturnValue(true);
         }
         // Ctrl+1 for global, Ctrl+2 for local, Ctrl+3 to 9 for the players' tabs, on the number row or the keypad;
         // the digit is never typed, even with no tab that far
-        int n = key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9 ? key - GLFW.GLFW_KEY_0
-                : key >= GLFW.GLFW_KEY_KP_1 && key <= GLFW.GLFW_KEY_KP_9 ? key - GLFW.GLFW_KEY_KP_0 : 0;
+        int n = key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9 ? key - InputConstants.KEY_0
+                : key >= InputConstants.KEY_NUMPAD1 && key <= InputConstants.KEY_NUMPAD9 ? key - InputConstants.KEY_NUMPAD0 : 0;
         if (n > 0 && ChatKeys.ctrlOnly(mods) && Parley.active()) {
             DmTabs.jump(n);
             ChatKeys.swallowChar = true;
@@ -191,15 +266,21 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     /** Enter on a message, not a command: sent, and the chat stays open for the next, as Discord's does. */
+    //? if <1.21.9 {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void parley$sendAndStay(int key, int scan, int mods, CallbackInfoReturnable<Boolean> cir) {
-        if (key != GLFW.GLFW_KEY_ENTER && key != GLFW.GLFW_KEY_KP_ENTER) return;
+    //?} else {
+    /*@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
+    private void parley$sendAndStay(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        int key = event.key(), scan = Events.INSTANCE.scancode(event), mods = event.modifiers();
+    *///?}
+        if (key != InputConstants.KEY_RETURN && key != InputConstants.KEY_NUMPADENTER) return;
         String text = input.getValue().trim();
         if (!ChatApp.keepsOpen() || text.isEmpty() || text.startsWith("/")) return;
         // typing in the search or the player finder: Enter is theirs
         if (ChatApp.focusedBox() != null) return;
         handleChatInput(input.getValue(), true);
-        if (minecraft.screen != (Object) this) {
+        if (Input.INSTANCE.screen() != (Object) this) {
             cir.setReturnValue(true);
             return;
         }
@@ -209,8 +290,13 @@ public abstract class ChatScreenMixin extends Screen {
         cir.setReturnValue(true);
     }
 
+    //? if <1.21 {
     @Inject(method = "handleChatInput", at = @At("HEAD"), cancellable = true)
     private void parley$sendToTab(String typed, boolean addToHistory, CallbackInfoReturnable<Boolean> cir) {
+    //?} else {
+    /*@Inject(method = "handleChatInput", at = @At("HEAD"), cancellable = true)
+    private void parley$sendToTab(String typed, boolean addToHistory, CallbackInfo cir) {
+    *///?}
         String text = typed.trim();
         // typed and sent by you: back from AFK
         if (!parley$corrected && !text.isEmpty()) Plugins.sent();
@@ -220,19 +306,29 @@ public abstract class ChatScreenMixin extends Screen {
             if (!corrected.equals(text)) {
                 parley$corrected = true;
                 try {
+                    //? if <1.21 {
                     cir.setReturnValue(((ChatScreen) (Object) this).handleChatInput(corrected, addToHistory));
+                    //?} else {
+                    /*((ChatScreen) (Object) this).handleChatInput(corrected, addToHistory);
+                    cir.cancel();
+                    *///?}
                 } finally {
                     parley$corrected = false;
                 }
                 return;
             }
         }
+        Game.typed(text);
         // commands still run as typed; the rest goes where the open tab sends it
         if (text.isEmpty() || text.startsWith("/") || minecraft.player == null) return;
         String command = DmTabs.outgoing(text);
         if (command == null) return;
         if (addToHistory) minecraft.gui.getChat().addRecentChat(text);
-        minecraft.player.connection.sendCommand(command);
+        Game.sendCommand(command);
+        //? if <1.21 {
         cir.setReturnValue(true);
+        //?} else {
+        /*cir.cancel();
+        *///?}
     }
 }
