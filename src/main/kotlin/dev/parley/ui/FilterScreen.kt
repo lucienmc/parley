@@ -174,12 +174,12 @@ class FilterScreen @JvmOverloads constructor(private val parent: Screen, message
         y += 36
         val error = current.error
         if (error != null) {
-            g.drawString(font, Theme.fit(font, "Not a valid regex: $error", w), x, y, Theme.ARENA, false)
+            g.drawString(font, Theme.fit(font, "Not a valid regex: $error", w), x, y, Theme.RED, false)
         } else {
             val hides = (if (actionBar) "Takes " else "Hides ") + "${current.lines} of the ${chat.size} lines in your chat"
             g.drawString(font, hides, x, y, Theme.TEXT, false)
             if (current.players > 0) {
-                g.drawString(font, "  ⚠ ${current.players} by players", x + font.width(hides), y, Theme.WARN, false)
+                g.drawString(font, "  ⚠ ${current.players} by players", x + font.width(hides), y, Theme.ORANGE, false)
             }
             y += 14
             for (sample in current.samples) {
@@ -194,7 +194,7 @@ class FilterScreen @JvmOverloads constructor(private val parent: Screen, message
     private fun drawCount(g: GuiGraphics, c: Count, at: Int, y: Int) {
         val lines = "${c.lines} line" + if (c.lines == 1) "" else "s"
         g.drawString(font, lines, at, y, Theme.MUTED, false)
-        if (c.players > 0) g.drawString(font, " ⚠ ${c.players}", at + font.width(lines), y, Theme.WARN, false)
+        if (c.players > 0) g.drawString(font, " ⚠ ${c.players}", at + font.width(lines), y, Theme.ORANGE, false)
     }
 
     override fun isPauseScreen(): Boolean = false

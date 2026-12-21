@@ -438,9 +438,9 @@ object ChatApp {
         val name = line.username ?: return m.component
         val body = line.message?.let { drop(m.component, m.text.length - it.length) } ?: return m.component
         val who = NameColors.text(name, DmTabs.nick(name) ?: name, m.component)
-        val mark = Component.literal(" ✉ ").withStyle { it.withColor(Theme.DM and 0xFFFFFF) }
+        val mark = Component.literal(" ✉ ").withStyle { it.withColor(Theme.PURPLE and 0xFFFFFF) }
         return if (line.type == ChatLine.Type.SENT) {
-            Component.empty().append(Component.literal("✉ you → ").withStyle { it.withColor(Theme.DM and 0xFFFFFF) }).append(who)
+            Component.empty().append(Component.literal("✉ you → ").withStyle { it.withColor(Theme.PURPLE and 0xFFFFFF) }).append(who)
                 .append(Component.literal(": ").withStyle(ChatFormatting.GRAY)).append(body)
         } else {
             Component.empty().append(who).append(mark).append(body)
@@ -728,7 +728,7 @@ object ChatApp {
             g.drawString(font, DmTabs.label(tab), x, 5, Theme.TEXT, false)
             x += font.width(DmTabs.label(tab)) + 6
             val online = DmTabs.isOnline(tab.name)
-            g.fill(x, 8, x + 4, 12, if (online) Theme.MONEY else Theme.FAINT)
+            g.fill(x, 8, x + 4, 12, if (online) Theme.GREEN else Theme.FAINT)
         } else {
             g.drawString(font, "#", x, 5, Theme.FAINT, false)
             x += font.width("#") + 3
@@ -741,7 +741,7 @@ object ChatApp {
         // what it found; empty, the shortcut
         if (box.value.isNotEmpty()) {
             val label = "${cache.size} found"
-            g.drawString(font, label, sx0 - 6 - font.width(label), 5, Theme.TIME, false)
+            g.drawString(font, label, sx0 - 6 - font.width(label), 5, Theme.YELLOW, false)
         } else if (!searchFocused) {
             Theme.big(g, font, "Ctrl+F", sx1 - 4 - font.width("Ctrl+F") * 0.6f, sy0 + 3.5f, Theme.FAINT, 0.6f, false)
         }
@@ -1171,7 +1171,7 @@ object ChatApp {
                 else -> null
             }
         }
-        fun edge(m: Msg) = if (m.dm) Theme.DM else DmTabs.color(channel(m)) ?: Theme.ACCENT
+        fun edge(m: Msg) = if (m.dm) Theme.PURPLE else DmTabs.color(channel(m)) ?: Theme.ACCENT
         var y = -COMPACT_PAD
         var lines = 0
         var topFade = 0.0
@@ -1189,7 +1189,7 @@ object ChatApp {
             val ch = channel(m)
             // a DM's lines tinted in the DMs' color, a channel's (not Global's) more faintly in its own
             val tint = when {
-                m.dm -> Theme.alpha(Theme.DM, (0x24 * fade).toInt())
+                m.dm -> Theme.alpha(Theme.PURPLE, (0x24 * fade).toInt())
                 ch != null -> Theme.alpha(edge, (0x18 * fade).toInt())
                 else -> null
             }

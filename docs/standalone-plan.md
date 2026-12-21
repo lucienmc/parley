@@ -129,23 +129,19 @@ Not built now, but nothing written in phases 1 to 5 may make it harder:
   that throws; a script that tries Java reflection (must be refused).
 - Phase 5: CI matrix builds each MC version; smoke-launch each.
 
-## Status (written when work moved to another machine)
+## Status
 
-Done and on `main`: phases 1 to 4 (shared ping, generic parser, packet senders, preset maker, plugin API, scripts).
-
-In progress on branch `wip` (NOT built yet, finish and build first):
-- The old `Parley` lists are removed with no compatibility layer (the other mods are fixed on their side):
-  `register`, `channels`, `playerMenu`, `serverMenu`, `dmListeners`, `sentListeners`, `ownLines`, `hidesTabList`.
-  Their state lives in `dev.parley.api.Plugins` now.
-- `Channel` and `ServerProfile` moved to `dev.parley.api`; `VanillaProfile` to `dev.parley.server`.
-- `Theme.SKYNET` renamed `Theme.GOLD` (Pane's `wip` branch too: Parley needs both).
-- Last step was `PlayerMenu.kt`: its `import dev.parley.Parley` was replaced by `import dev.parley.api.Plugins`
-  (check nothing else in it uses `Parley`), then `./gradlew build` had not finished.
-- Still to do after it builds: update `CLAUDE.md`'s "Used by other mods" section (the deprecation note is now wrong:
-  the lists are gone), run the tests, merge `wip` into `main`.
+Done and on `main`: phases 1 to 4 (shared ping, generic parser, packet senders, preset maker, plugin API, scripts),
+and the end of phase 3:
+- The old `Parley` lists are removed with no compatibility layer: `register`, `channels`, `playerMenu`, `serverMenu`,
+  `dmListeners`, `sentListeners`, `ownLines`, `hidesTabList`. Their state lives in `dev.parley.api.Plugins`.
+- `Channel` and `ServerProfile` are in `dev.parley.api`; `VanillaProfile` in `dev.parley.server`.
+- Theme hues are named by color, as in Pane's `main` (`SKYNET` is `GOLD`, `DM` is `PURPLE`, `ARENA` is `RED`...).
+- `MenuItem` has `checked`. The economy mod's `SkyblockChat` is a `ParleyPlugin` on its `parley` entrypoint and
+  builds against this.
 
 Build note: `gradle.properties` pins `/usr/lib/jvm/java-25-openjdk`, right on Linux. On Windows pass
 `-Dorg.gradle.java.home=<jdk 25>`.
 
-Then: phase 5 (Stonecutter, Pane first; pick versions), phase 6 (redesign: ask what is disliked; settings groups;
+Next: phase 5 (Stonecutter, Pane first; pick versions), phase 6 (redesign: ask what is disliked; settings groups;
 README, Modrinth, examples).

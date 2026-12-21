@@ -104,8 +104,8 @@ object ChatTabBar {
         val room = g.guiWidth() / 2 - 91 - 30 - 6
         val total = unread.sumOf { it.unread }
         val words = buildList {
-            if (total > 0) add("$total unread" to Theme.ARENA)
-            if (tp) add("⚑ ${prompt?.title ?: "Server"}" to (prompt?.color ?: Theme.TIME))
+            if (total > 0) add("$total unread" to Theme.RED)
+            if (tp) add("⚑ ${prompt?.title ?: "Server"}" to (prompt?.color ?: Theme.YELLOW))
         }
         val wordsW = words.sumOf { font.width(it.first) + 6 }
         val fits = maxOf(0, (room - 6 - wordsW) / step)
@@ -128,14 +128,14 @@ object ChatTabBar {
         // the box glows red while something is unread
         val pulse = (0.5 + 0.5 * kotlin.math.sin(System.currentTimeMillis() / 250.0)).toFloat()
         if (total > 0 || tp) {
-            val ring = ((0x50 + 0x90 * pulse).toInt() shl 24) or ((if (total > 0) Theme.ARENA else Theme.TIME) and 0xFFFFFF)
+            val ring = ((0x50 + 0x90 * pulse).toInt() shl 24) or ((if (total > 0) Theme.RED else Theme.YELLOW) and 0xFFFFFF)
             g.fill(1, y - 4, 3 + w, y + FACE + 4, ring)
         }
         g.fill(2, y - 3, 2 + w, y + FACE + 3, Theme.PANEL)
         var x = 6
         for (name in shown) {
             val tab = unread.firstOrNull { it.name == name }
-            if (tab != null) g.fill(x - 1, y - 1, x + FACE + 1, y + FACE + 1, ((0x80 + 0x7F * pulse).toInt() shl 24) or (Theme.ARENA and 0xFFFFFF))
+            if (tab != null) g.fill(x - 1, y - 1, x + FACE + 1, y + FACE + 1, ((0x80 + 0x7F * pulse).toInt() shl 24) or (Theme.RED and 0xFFFFFF))
             // a favorite online stays solid while the rest of the widget is see-through
             val solid = tab == null && fade < 1f && DmTabs.isOnline(name)
             if (solid) {
@@ -330,7 +330,7 @@ object ChatTabBar {
     /** A 3px dot on the face's corner, outlined: green online, grey not. */
     fun onlineDot(g: GuiGraphics, x: Int, y: Int, online: Boolean) {
         g.fill(x - 1, y - 1, x + 4, y + 4, Theme.CARD)
-        g.fill(x, y, x + 3, y + 3, if (online) Theme.MONEY else Theme.FAINT)
+        g.fill(x, y, x + 3, y + 3, if (online) Theme.GREEN else Theme.FAINT)
     }
 
     private fun tooltip(row: Row): List<Component>? {
@@ -364,7 +364,7 @@ object ChatTabBar {
 
     private const val BADGE_SCALE = 0.75f
     private const val BADGE_H = 8
-    private const val BADGE_RED = Theme.ARENA
+    private const val BADGE_RED = Theme.RED
 
     /** The sides' shade over the panel: darker than the messages, as Pane's nav column. */
     const val SIDE_SHADE = 0x40000000
@@ -506,8 +506,8 @@ object ChatTabBar {
         val max = if (Parley.active()) DmTabs.room(typed) else MAX_CHAT
         val n = typed.length
         val color = when {
-            n > max -> Theme.ARENA
-            n >= max * 0.8 -> Theme.TIME
+            n > max -> Theme.RED
+            n >= max * 0.8 -> Theme.YELLOW
             else -> Theme.FAINT
         }
         val text = "$n/$max"

@@ -50,7 +50,7 @@ object ChatFrame {
     fun color(): Int {
         val tab = DmTabs.selected()
         return when {
-            tab != null && !tab.isCustom -> Theme.DM
+            tab != null && !tab.isCustom -> Theme.PURPLE
             else -> DmTabs.color(tab) ?: Theme.ACCENT
         }
     }

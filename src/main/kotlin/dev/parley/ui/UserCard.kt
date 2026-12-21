@@ -128,9 +128,9 @@ object UserCards {
     fun bars(g: GuiGraphics, x: Int, y: Int, ping: Int?) {
         val (lit, color) = when {
             ping == null -> 0 to Theme.TRACK
-            ping < 100 -> 3 to Theme.MONEY
-            ping < 250 -> 2 to Theme.TIME
-            else -> 1 to Theme.ARENA
+            ping < 100 -> 3 to Theme.GREEN
+            ping < 250 -> 2 to Theme.YELLOW
+            else -> 1 to Theme.RED
         }
         for (i in 0 until 3) {
             val h = 3 + i * 2
@@ -144,15 +144,15 @@ object UserCards {
         val x = faceX + size - d + 1
         val y = faceY + size - d + 1
         g.fill(x - 1, y - 1, x + d, y + d, Theme.PANEL or (0xFF shl 24))
-        g.fill(x, y, x + d - 1, y + d - 1, if (online) Theme.MONEY else Theme.FAINT)
+        g.fill(x, y, x + d - 1, y + d - 1, if (online) Theme.GREEN else Theme.FAINT)
     }
 
     /** Your marks on them, as icons in their colors. */
     fun marks(f: Facts): List<Pair<PixelIcon, Int>> = listOfNotNull(
         if (f.favorite) PixelIcon.STAR to Theme.GOLD else null,
         when (f.vibe) {
-            Vibes.Vibe.TRUSTED -> PixelIcon.UP to Theme.MONEY
-            Vibes.Vibe.WARY -> PixelIcon.DOWN to Theme.WARN
+            Vibes.Vibe.TRUSTED -> PixelIcon.UP to Theme.GREEN
+            Vibes.Vibe.WARY -> PixelIcon.DOWN to Theme.ORANGE
             null -> null
         },
         if (f.muted) PixelIcon.MUTE to Theme.FAINT else null,
@@ -255,7 +255,7 @@ object UserCards {
         if (f.nick != null) Theme.big(g, font, h.name, textX.toFloat(), y + 15f, Theme.FAINT, 0.75f, false)
         var ny = y + 24
         for (line in note) {
-            g.drawString(font, line, x + 8, ny, Theme.TIME, false)
+            g.drawString(font, line, x + 8, ny, Theme.YELLOW, false)
             ny += 10
         }
         g.pose().popPose()

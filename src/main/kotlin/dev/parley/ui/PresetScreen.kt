@@ -95,7 +95,7 @@ class PresetScreen(private val parent: Screen, line: Component) : Screen(Compone
         val p = preview
         if (p == null) {
             val why = if (sender!!.value.isNotEmpty() && !text.contains(sender!!.value)) "The sender is not in the line" else "The message must be the end of the line"
-            g.drawString(font, why, x, y, Theme.ARENA, false)
+            g.drawString(font, why, x, y, Theme.RED, false)
         } else {
             val l = p.parse(text)
             val read = l?.let { "Reads as ${it.username}" + (it.rank?.let { r -> " ($r)" } ?: "") + ": " + it.message } ?: "Does not read this line"

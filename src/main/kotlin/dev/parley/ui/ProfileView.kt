@@ -133,7 +133,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         // what you keep: your own box, the note's color on its edge
         val bw = w - 2 * pad
         Theme.box(g, x + pad, cy, bw, p.yours)
-        g.fill(x + pad, cy, x + pad + 2, cy + p.yours, Theme.alpha(Theme.TIME, 0x90))
+        g.fill(x + pad, cy, x + pad + 2, cy + p.yours, Theme.alpha(Theme.YELLOW, 0x90))
         nick.place(x + pad + 7 + ox, cy + 5 + oy, bw - 12, 14)
         note.place(x + pad + 7 + ox, cy + 23 + oy)
         cy += p.yours
@@ -241,13 +241,13 @@ class ProfileView(val name: String, private val mode: Mode) {
             tx += 16
         }
         toggle(PixelIcon.STAR, f.favorite, Theme.GOLD, if (f.favorite) "Favorite" else "Add to favorites") { DmTabs.toggleFavorite(name) }
-        toggle(PixelIcon.UP, f.vibe == Vibes.Vibe.TRUSTED, Theme.MONEY, "Trusted") { Vibes.toggle(name, Vibes.Vibe.TRUSTED) }
-        toggle(PixelIcon.DOWN, f.vibe == Vibes.Vibe.WARY, Theme.WARN, "Wary") { Vibes.toggle(name, Vibes.Vibe.WARY) }
-        toggle(PixelIcon.MUTE, f.muted, Theme.ARENA, if (f.muted) "Muted" else "Mute") { DmTabs.toggleMute(name) }
+        toggle(PixelIcon.UP, f.vibe == Vibes.Vibe.TRUSTED, Theme.GREEN, "Trusted") { Vibes.toggle(name, Vibes.Vibe.TRUSTED) }
+        toggle(PixelIcon.DOWN, f.vibe == Vibes.Vibe.WARY, Theme.ORANGE, "Wary") { Vibes.toggle(name, Vibes.Vibe.WARY) }
+        toggle(PixelIcon.MUTE, f.muted, Theme.RED, if (f.muted) "Muted" else "Mute") { DmTabs.toggleMute(name) }
         if (bell) {
             val on = DmAlerts.toasts(name, f.favorite) || DmAlerts.desktop(name, f.favorite)
             val at = tx
-            toggle(PixelIcon.ALERTS, on, Theme.TIME, "Notifications") { PopupMenu.open(null, PlayerMenu.alerts(name), at + ox, y + 16 + oy) }
+            toggle(PixelIcon.ALERTS, on, Theme.YELLOW, "Notifications") { PopupMenu.open(null, PlayerMenu.alerts(name), at + ox, y + 16 + oy) }
         }
     }
 
@@ -292,7 +292,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         val over = mx in cx until cx + cw && my in cy until cy + 14
         g.fill(cx, cy, cx + cw, cy + 14, if (over) Theme.RAISED_HOVER else Theme.RAISED)
         PixelIcon.SERVERS.draw(g, cx + 3, cy + 2)
-        g.drawString(font, Theme.fit(font, action, cw - 28), cx + 15, cy + 3, Theme.INFO, false)
+        g.drawString(font, Theme.fit(font, action, cw - 28), cx + 15, cy + 3, Theme.CYAN, false)
         g.drawString(font, "›", cx + cw - 8, cy + 3, if (over) Theme.TEXT else Theme.MUTED, false)
         hits.add(cx, cy, cw, 14) {
             val click = f.click ?: return@add

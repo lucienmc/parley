@@ -10,9 +10,9 @@ object PlayerRows {
     /** The ping's color, by how bad it is; grey while unknown. A [Theme] token. */
     fun pingColor(ms: Int): Int = when {
         ms <= 0 -> Theme.FAINT
-        ms < 80 -> Theme.MONEY
-        ms < 150 -> Theme.TIME
-        ms < 300 -> Theme.WARN
-        else -> Theme.ARENA
+        ms < 80 -> Theme.GREEN
+        ms < 150 -> Theme.YELLOW
+        ms < 300 -> Theme.ORANGE
+        else -> Theme.RED
     }
 }

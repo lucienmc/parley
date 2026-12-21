@@ -151,7 +151,7 @@ class ChannelScreen(
         }
         // the color's swatch, right of its button
         if (colorY >= 0) g.fill(left + w - 20, colorY, left + w, colorY + 20, shownColor())
-        error?.let { g.drawCenteredString(font, it, width / 2, height - 20, Theme.ARENA) }
+        error?.let { g.drawCenteredString(font, it, width / 2, height - 20, Theme.RED) }
         super.render(g, mx, my, delta)
     }
 

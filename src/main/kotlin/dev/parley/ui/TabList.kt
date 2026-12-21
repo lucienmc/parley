@@ -52,9 +52,9 @@ object TabList {
         if (tab != null && DmTabs.isFavorite(tab)) out.append(colored("★ ", Theme.GOLD))
         out.append(shown)
         if (vibe != null) out.append(colored(" ${vibe.mark}", vibe.color))
-        if (nick != null) out.append(colored(" “$nick”", Theme.DM))
+        if (nick != null) out.append(colored(" “$nick”", Theme.PURPLE))
         if (hidden) out.append(colored(" $name", Theme.FAINT))
-        if (tab != null && tab.unread > 0) out.append(colored(" ✉${tab.unread}", Theme.TIME))
+        if (tab != null && tab.unread > 0) out.append(colored(" ✉${tab.unread}", Theme.YELLOW))
         return out
     }
 

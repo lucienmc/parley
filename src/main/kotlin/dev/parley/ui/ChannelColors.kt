@@ -8,14 +8,14 @@ import dev.pane.Theme
  */
 object ChannelColors {
     val all: List<Pair<String, Int>> = listOf(
-        "blue" to Theme.INFO,
-        "green" to Theme.MONEY,
-        "yellow" to Theme.TIME,
-        "orange" to Theme.WARN,
-        "teal" to Theme.BOT,
+        "blue" to Theme.CYAN,
+        "green" to Theme.GREEN,
+        "yellow" to Theme.YELLOW,
+        "orange" to Theme.ORANGE,
+        "teal" to Theme.TEAL,
         "gold" to Theme.GOLD,
-        "purple" to Theme.DM,
-        "red" to Theme.ARENA,
+        "purple" to Theme.PURPLE,
+        "red" to Theme.RED,
     )
 
     /** What automatic picks from: not the DMs' purple nor the arena's red. */

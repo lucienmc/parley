@@ -322,7 +322,7 @@ object MembersPanel {
         val colors = m.info?.let { NameColors.listColors(shown(it), m.name) } ?: Players.colors(m.name)
         val ping = if (m.online) ping(m.info!!.latency) else null
         val pingW = (ping?.let { font.width(it.first) * PING_SCALE }?.toInt() ?: 0) + if (unread) 6 else 0
-        if (unread) g.fill(x + w - 5 - pingW, y + 4, x + w - 2 - pingW, y + 7, Theme.TIME)
+        if (unread) g.fill(x + w - 5 - pingW, y + 4, x + w - 2 - pingW, y + 7, Theme.YELLOW)
         val textX = x + 3 + FACE + 4
         val label = DmTabs.nick(m.name) ?: m.name
         val vibe = Vibes.get(m.name)

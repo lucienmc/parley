@@ -112,5 +112,5 @@ internal object Plugins : ParleyApi {
         for (l in listeners.toList()) runCatching { call(l) }.onFailure { Parley.LOG.warn("A plugin's listener failed", it) }
     }
 
-    private fun item(i: MenuItem) = PopupMenu.Item(i.label, i.icon, danger = i.danger) { i.action() }
+    private fun item(i: MenuItem) = PopupMenu.Item(i.label, i.icon, checked = i.checked, danger = i.danger) { i.action() }
 }

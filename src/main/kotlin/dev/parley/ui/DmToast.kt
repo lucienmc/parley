@@ -27,10 +27,10 @@ class DmToast private constructor(
             changed = false
         }
         val font = toasts.minecraft.font
-        Theme.card(g, 0, 0, width(), height(), Theme.DM)
+        Theme.card(g, 0, 0, width(), height(), Theme.PURPLE)
         icon.draw(g, 8, 8)
         val title = if (count > 1) "$from ($count)" else from
-        g.drawString(font, Theme.fit(font, title, width() - 38), 30, 7, Theme.DM, false)
+        g.drawString(font, Theme.fit(font, title, width() - 38), 30, 7, Theme.PURPLE, false)
         g.drawString(font, Theme.fit(font, message, width() - 38), 30, 18, Theme.TEXT, false)
         return if (time - shownSince < SHOWN_MS) Toast.Visibility.SHOW else Toast.Visibility.HIDE
     }

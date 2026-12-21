@@ -44,10 +44,11 @@ fun interface ParleyPlugin {
     fun onParley(api: ParleyApi)
 }
 
-/** An item of a menu a plugin adds to: [icon] a short glyph, [danger] drawn red. */
+/** An item of a menu a plugin adds to: [icon] a short glyph, [checked] a check box (null for none), [danger] drawn red. */
 class MenuItem @JvmOverloads constructor(
     val label: String,
     val icon: String = "",
+    val checked: Boolean? = null,
     val danger: Boolean = false,
     val action: () -> Unit,
 )
