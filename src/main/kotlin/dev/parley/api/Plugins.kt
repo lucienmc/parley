@@ -25,11 +25,16 @@ internal object Plugins : ParleyApi {
     private val sentListeners = ArrayList<() -> Unit>()
     private val tabHiders = ArrayList<() -> Boolean>()
 
+    /** The mods whose plugin was found: their name, and whether it started. */
+    val started = ArrayList<Pair<String, Boolean>>()
+
     /** Starts every plugin; one that fails is logged and skipped. */
     fun start() {
         for (container in FabricLoader.getInstance().getEntrypointContainers("parley", ParleyPlugin::class.java)) {
-            runCatching { container.entrypoint.onParley(this) }
+            val ok = runCatching { container.entrypoint.onParley(this) }
                 .onFailure { Parley.LOG.error("The plugin of {} failed to start", container.provider.metadata.id, it) }
+                .isSuccess
+            started += container.provider.metadata.name to ok
         }
     }
 

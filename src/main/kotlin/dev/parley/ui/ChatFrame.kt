@@ -64,6 +64,15 @@ object ChatFrame {
         g.renderOutline(x - 2, y - 2, w + 4, h + 4, c)
     }
 
+    /** The columns' shared header: as tall in each, the same line under it, their boxes at the same height. */
+    const val HEADER = 18
+    const val BOX_TOP = 3
+    const val BOX_BOTTOM = HEADER - 3
+
+    /** The line under a column's header, from [x0] to [x1]. */
+    @JvmStatic
+    fun headerLine(g: GuiGraphics, x0: Int, x1: Int) = g.fill(x0, HEADER - 1, x1, HEADER, Theme.TRACK)
+
     /** A scissor in the frame's coordinates: the game's own takes the screen's, whatever the pose. */
     fun scissor(g: GuiGraphics, x0: Int, y0: Int, x1: Int, y1: Int) = g.enableScissor(x0 + x, y0 + y, x1 + x, y1 + y)
 

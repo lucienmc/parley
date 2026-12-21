@@ -1,5 +1,6 @@
 package dev.parley
 
+import dev.pane.Input
 import dev.parley.api.Plugins
 import dev.parley.api.ServerProfile
 import dev.parley.chat.ActionBarLines
@@ -67,8 +68,11 @@ object Parley : ClientModInitializer {
     /** The settings' defaults, which reset puts back: the server presets' channels and filters. */
     fun defaults(): ParleyConfig = Presets.defaults()
 
-    /** Parley's settings screen, from Mod Menu and the chat: another mod may show them among its own (a hub). */
-    var settings: (Screen?) -> Screen = ParleySettings::create
+    /** Parley's settings, a screen of its own whatever other mods are there: from the chat's gear, Mod Menu, /parley. */
+    fun settings(parent: Screen?): Screen = ParleySettings.create(parent)
+
+    /** /parley was typed: the settings open next tick, once the chat it was typed in has closed. */
+    private var openSettings = false
 
     /** In a world, on a server or not: where the chat app, its tabs and DMs work. */
     @JvmStatic
@@ -117,7 +121,10 @@ object Parley : ClientModInitializer {
         Scripts.reload()
         ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
             dispatcher.register(
-                ClientCommandManager.literal("parley").then(
+                ClientCommandManager.literal("parley").executes {
+                    openSettings = true
+                    1
+                }.then(
                     ClientCommandManager.literal("reload").executes {
                         Scripts.reload()
                         it.source.sendFeedback(Component.literal(PREFIX + "Scripts read again: " + Scripts.errors.size + " failed"))
@@ -138,6 +145,10 @@ object Parley : ClientModInitializer {
         Game.hud("dm_widget", ChatTabBar::renderHud)
         ClientTickEvents.END_CLIENT_TICK.register { mc ->
             mc.player?.let { account = it.uuid.toString() }
+            if (openSettings) {
+                openSettings = false
+                Input.open(settings(null))
+            }
             History.tick()
             DmAlerts.tick()
             Players.tick(mc)

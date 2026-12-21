@@ -33,7 +33,6 @@ import net.minecraft.world.entity.player.ChatVisiblity
 object ChatTabBar {
     private const val ROW = 12
     private const val SECTION = 13
-    private const val TITLE = 16
 
     /** The settings gear's width, at the title's right. */
     private const val GEAR = 16
@@ -86,79 +85,76 @@ object ChatTabBar {
     // ---- while playing: a widget in the screen's bottom left corner
 
     /**
-     * Who wrote you what you haven't read, with the count on their face and a red ring that pulses, then your
-     * favorites, each with a green dot while online, grey while not; after them, in words, how many DMs are
-     * unread, and a teleport request waiting in # Server. In the bottom left corner, left of the hotbar.
+     * Who wrote you what you haven't read, each with their face, name and how many; then the favorites online, a
+     * face each with its green dot; then a teleport request waiting in # Server. Offline favorites are left out: the
+     * widget says what is new or who is here. In the bottom left corner, left of the hotbar; see-through while
+     * there is nothing new, brighter for a while when a favorite comes or goes.
      */
     fun renderHud(g: GuiGraphics) {
         val mc = Minecraft.getInstance()
         if (Game.hudHidden() || mc.player == null || chatting() || !shown() || !Parley.config.dmWidget) return
-        // muted players quietly: no red ring for them
+        // muted players quietly: not here
         val unread = DmTabs.tabs().filter { it.unread > 0 && !it.isCustom && !DmTabs.isMuted(it.name) }
         val favorites = Parley.config.favorites.filter { f -> unread.none { it.name.equals(f, ignoreCase = true) } }
-        val names = unread.map { it.name } + favorites
-        val prompt = Prompts.live().firstOrNull()
-        val tp = prompt != null || (DmTabs.server.urgent && DmTabs.server.unread > 0)
-        if (names.isEmpty() && !tp) return
-        val font = mc.font
-        val step = FACE + 5
-        // left of the hotbar and its offhand slot
-        val room = g.guiWidth() / 2 - 91 - 30 - 6
-        val total = unread.sumOf { it.unread }
-        val words = buildList {
-            if (total > 0) add("$total unread" to Theme.RED)
-            if (tp) add("⚑ ${prompt?.title ?: "Server"}" to (prompt?.color ?: Theme.YELLOW))
-        }
-        val wordsW = words.sumOf { font.width(it.first) + 6 }
-        val fits = maxOf(0, (room - 6 - wordsW) / step)
-        val shown = names.take(fits)
-        val w = 4 + shown.size * step + wordsW + 1
-        val y = g.guiHeight() - FACE - 5
-        // quiet (nothing unread, no request, nobody just came or went): see-through, out of the way
         val now = System.currentTimeMillis()
         for (name in favorites) {
             val online = DmTabs.isOnline(name)
             val was = lastOnline.put(name, online)
             if (was != null && was != online) changedAt = now
         }
-        val active = total > 0 || tp || now - changedAt < ACTIVE_MS
+        val here = favorites.filter { DmTabs.isOnline(it) }
+        val prompt = Prompts.live().firstOrNull()
+        val tp = prompt != null || (DmTabs.server.urgent && DmTabs.server.unread > 0)
+        if (unread.isEmpty() && here.isEmpty() && !tp) return
+        val font = mc.font
+        // left of the hotbar and its offhand slot
+        val room = g.guiWidth() / 2 - 91 - 30 - 6
+        val y = g.guiHeight() - FACE - 5
+        val active = unread.isNotEmpty() || tp || now - changedAt < ACTIVE_MS
         val target = if (active) 1f else IDLE_ALPHA
         fade += (target - fade) * 0.15f
         if (kotlin.math.abs(target - fade) < 0.01f) fade = target
+
+        // what goes in, left to right, as far as there is room: unread first, then the request, then faces
+        class Part(val w: Int, val draw: (Int) -> Unit)
+        val parts = ArrayList<Part>()
+        for (tab in unread) {
+            val label = Theme.fit(font, DmTabs.label(tab), 70)
+            val bw = badgeWidth(font, tab.unread)
+            parts += Part(FACE + 4 + font.width(label) + 3 + bw + 6) { x ->
+                Slots.face(g, tab.name, x, y, FACE)
+                g.drawString(font, NameColors.text(tab.name, label, null, Theme.TEXT), x + FACE + 4, y, Theme.TEXT, false)
+                badge(g, font, tab.unread, x + FACE + 4 + font.width(label) + 3, y)
+            }
+        }
+        if (tp) {
+            val text = "⚑ ${prompt?.title ?: "Server"}"
+            parts += Part(font.width(text) + 6) { x -> g.drawString(font, text, x, y, prompt?.color ?: Theme.YELLOW, false) }
+        }
+        for (name in here) {
+            parts += Part(FACE + 5) { x ->
+                Slots.face(g, name, x, y, FACE)
+                onlineDot(g, x + FACE - 2, y + FACE - 2, true)
+            }
+        }
+        var used = 4
+        val shown = parts.takeWhile { p -> (used + p.w <= room).also { if (it) used += p.w } }
+        if (shown.isEmpty()) return
+        val w = used - 2
+
         Game.blend(true)
         g.setColor(1f, 1f, 1f, fade)
-        // the box glows red while something is unread
-        val pulse = (0.5 + 0.5 * kotlin.math.sin(System.currentTimeMillis() / 250.0)).toFloat()
-        if (total > 0 || tp) {
-            val ring = ((0x50 + 0x90 * pulse).toInt() shl 24) or ((if (total > 0) Theme.RED else Theme.YELLOW) and 0xFFFFFF)
+        // the box's edge red while something is unread, yellow for a request
+        if (unread.isNotEmpty() || tp) {
+            val pulse = (0.5 + 0.5 * kotlin.math.sin(now / 250.0)).toFloat()
+            val ring = ((0x50 + 0x90 * pulse).toInt() shl 24) or ((if (unread.isNotEmpty()) Theme.RED else Theme.YELLOW) and 0xFFFFFF)
             g.fill(1, y - 4, 3 + w, y + FACE + 4, ring)
         }
         g.fill(2, y - 3, 2 + w, y + FACE + 3, Theme.PANEL)
         var x = 6
-        for (name in shown) {
-            val tab = unread.firstOrNull { it.name == name }
-            if (tab != null) g.fill(x - 1, y - 1, x + FACE + 1, y + FACE + 1, ((0x80 + 0x7F * pulse).toInt() shl 24) or (Theme.RED and 0xFFFFFF))
-            // a favorite online stays solid while the rest of the widget is see-through
-            val solid = tab == null && fade < 1f && DmTabs.isOnline(name)
-            if (solid) {
-                g.flush()
-                g.setColor(1f, 1f, 1f, 1f)
-            }
-            Slots.face(g, name, x, y, FACE)
-            if (tab != null) {
-                badge(g, font, tab.unread, x + FACE - 4, y - 4)
-            } else {
-                onlineDot(g, x + FACE - 2, y + FACE - 2, DmTabs.isOnline(name))
-            }
-            if (solid) {
-                g.flush()
-                g.setColor(1f, 1f, 1f, fade)
-            }
-            x += step
-        }
-        for ((text, color) in words) {
-            g.drawString(font, text, x + 1, y + (FACE - 8) / 2, color, false)
-            x += font.width(text) + 6
+        for (p in shown) {
+            p.draw(x)
+            x += p.w
         }
         g.flush()
         g.setColor(1f, 1f, 1f, 1f)
@@ -179,8 +175,6 @@ object ChatTabBar {
 
     private sealed class Entry(val y: Int, val h: Int)
 
-    private class Title(y: Int, val text: String) : Entry(y, TITLE)
-
     /** A heading; with [add], a + at its end that makes a new channel. */
     private class Section(y: Int, val text: String, val add: Boolean = false) : Entry(y, SECTION)
 
@@ -193,9 +187,7 @@ object ChatTabBar {
 
     private fun layout(): List<Entry> {
         val out = ArrayList<Entry>()
-        var y = 2 - scroll
-        out += Title(y, server())
-        y += TITLE
+        var y = ChatFrame.HEADER + 1 - scroll
         out += Section(y, "CHANNELS", add = true)
         y += SECTION
         out += Row(y, null, GLOBAL)
@@ -230,7 +222,7 @@ object ChatTabBar {
     }
 
     private fun at(entries: List<Entry>, height: Int, mx: Double, my: Double): Row? {
-        if (mx < 0 || mx >= SIDE || my < 0 || my >= bottom(height)) return null
+        if (mx < 0 || mx >= SIDE || my < ChatFrame.HEADER || my >= bottom(height)) return null
         return entries.firstOrNull { it is Row && my >= it.y && my < it.y + it.h } as Row?
     }
 
@@ -249,16 +241,14 @@ object ChatTabBar {
         g.fill(0, 0, SIDE, bottom, SIDE_SHADE)
         // the stripe in the open channel's color
         g.fill(0, 0, 2, bottom, ChatFrame.color())
-        ChatFrame.scissor(g, 0, 0, SIDE, bottom)
+        // the server's name and Parley's settings, in the header the columns share; the list scrolls under it
+        g.drawString(font, Theme.fit(font, server(), SIDE - 24), 8, 5, Theme.TEXT, false)
+        val overGear = mx >= SIDE - GEAR && mx < SIDE && my >= 0 && my < ChatFrame.HEADER - 1
+        PixelIcon.SETTINGS.draw(g, SIDE - 13, 4, 1, if (overGear) Theme.TEXT else Theme.FAINT)
+        ChatFrame.headerLine(g, 0, SIDE)
+        ChatFrame.scissor(g, 0, ChatFrame.HEADER, SIDE, bottom)
         for (e in entries) {
             when (e) {
-                is Title -> {
-                    g.drawString(font, Theme.fit(font, e.text, SIDE - 24), 8, e.y + 3, Theme.TEXT, false)
-                    // Parley's settings, by the server's name
-                    val over = mx >= SIDE - GEAR && mx < SIDE && my >= e.y && my < e.y + TITLE - 3
-                    PixelIcon.SETTINGS.draw(g, SIDE - 13, e.y + 2, 1, if (over) Theme.TEXT else Theme.FAINT)
-                    g.fill(0, e.y + TITLE - 3, SIDE, e.y + TITLE - 2, Theme.TRACK)
-                }
                 is Section -> {
                     Theme.big(g, font, e.text, 6f, e.y + 5f, Theme.FAINT, 0.75f, false)
                     if (e.add) {
@@ -397,17 +387,14 @@ object ChatTabBar {
         if (!shown() || mx >= SIDE || my >= bottom(height)) return false
         // in the sidebar: never a click on what is under it
         val entries = placed(height)
-        // the gear by the server's name: Parley's settings
-        val title = entries.firstOrNull { it is Title && my >= it.y && my < it.y + it.h }
-        if (title != null && mx >= SIDE - GEAR && button == InputConstants.MOUSE_BUTTON_LEFT) {
-            val mc = Minecraft.getInstance()
-            Input.open(Parley.settings(Input.screen()))
+        // the header: the gear by the server's name opens Parley's settings
+        if (my < ChatFrame.HEADER) {
+            if (mx >= SIDE - GEAR && button == InputConstants.MOUSE_BUTTON_LEFT) Input.open(Parley.settings(Input.screen()))
             return true
         }
         // the + by CHANNELS: a new one
         val section = entries.firstOrNull { it is Section && it.add && my >= it.y && my < it.y + it.h }
         if (section != null && mx >= SIDE - 14 && button == InputConstants.MOUSE_BUTTON_LEFT) {
-            val mc = Minecraft.getInstance()
             Input.screen()?.let { Input.open(ChannelScreen(it, null)) }
             return true
         }
@@ -432,26 +419,32 @@ object ChatTabBar {
             if (!Parley.config.serverChannel && DmTabs.selected() === DmTabs.server) DmTabs.select(null)
             mc.gui.chat.rescaleChat()
         }
-        // the lines sent to the action bar, ticked: untick one to have it in the chat again
-        val actionBar = Parley.config.actionBarLines.toList().map { regex ->
-            PopupMenu.Item("Action bar: " + ActionBarLines.readable(regex), "▭", checked = true) {
-                ActionBarLines.remove(regex)
-                ChatApp.relayout()
-            }
-        }
+        // the lines sent to the action bar, ticked, in a menu of their own: untick one to have it in the chat again
+        val actionBar = PopupMenu.sub(
+            "Action bar lines",
+            "▭",
+            Parley.config.actionBarLines.toList().map { regex ->
+                PopupMenu.Item(ActionBarLines.readable(regex), "▭", checked = true) {
+                    ActionBarLines.remove(regex)
+                    ChatApp.relayout()
+                }
+            },
+        )
         if (tab == null) {
-            return listOf(
+            return listOfNotNull(
                 PopupMenu.Item("Edit Global…", "⚙") { screen?.let { Input.open(ChannelScreen(it, null, global = true)) } },
-                PopupMenu.Item("Parley settings…", "⚙") { Input.open(Parley.settings(screen)) },
                 serverToggle,
-            ) + actionBar
+                actionBar,
+                PopupMenu.separator(),
+                PopupMenu.Item("Parley settings…", "⚙") { Input.open(Parley.settings(screen)) },
+            )
         }
         if (tab === DmTabs.server) {
             val badge = PopupMenu.Item("Unread badge", "●", checked = Parley.config.serverBadge) {
                 Parley.config.serverBadge = !Parley.config.serverBadge
                 Parley.config.save()
             }
-            return listOf(serverToggle, badge) + Plugins.serverItems() + actionBar
+            return listOf(serverToggle, badge) + Plugins.serverItems() + listOfNotNull(actionBar)
         }
         if (DmTabs.isChannel(tab)) return DmTabs.channelMenu(tab)
         if (tab === DmTabs.ads) {

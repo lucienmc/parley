@@ -140,6 +140,13 @@ object UserCards {
         }
     }
 
+    /** A card's background: outlined and opaque, as it lies over the messages' text. */
+    fun background(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, accent: Int) {
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, Theme.TRACK)
+        g.fill(x, y, x + w, y + h, Theme.PANEL or (0xFF shl 24))
+        g.fill(x, y, x + 2, y + h, accent)
+    }
+
     /** The online dot on a face's corner. */
     fun dot(g: GuiGraphics, faceX: Int, faceY: Int, size: Int, online: Boolean) {
         val d = if (size >= 24) 5 else 4
@@ -216,7 +223,8 @@ object UserCards {
         val f = Facts(h.name)
         val marks = marks(f)
         val label = f.nick ?: h.name
-        val w = (28 + font.width(label) + marks.size * 11 + 18).coerceIn(COMPACT_MIN, COMPACT_MAX)
+        val real = if (f.nick != null) 28 + font.width(h.name) * 3 / 4 + 8 else 0
+        val w = maxOf(28 + font.width(label) + marks.size * 11 + 18, real).coerceIn(COMPACT_MIN, COMPACT_MAX)
         val note = f.note?.let { font.split(Component.literal(it), w - 14) }.orEmpty().take(2)
         val ch = 24 + note.size * 10 + (if (note.isNotEmpty()) 2 else 0)
         val win = Minecraft.getInstance().window
@@ -241,7 +249,7 @@ object UserCards {
         h.rect = intArrayOf(x, y, x + w, y + ch)
         g.pose().pushPose()
         g.pose().translate(0f, 0f, 400f)
-        Theme.card(g, x, y, w, ch, f.color)
+        background(g, x, y, w, ch, f.color)
         Slots.face(g, h.name, x + 6, y + 4, 16)
         dot(g, x + 6, y + 4, 16, f.online)
         val textX = x + 28

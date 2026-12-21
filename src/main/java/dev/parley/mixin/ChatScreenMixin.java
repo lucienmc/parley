@@ -15,6 +15,7 @@ import dev.parley.ui.ChatFrame;
 import dev.parley.ui.ChatPeek;
 import dev.parley.ui.ChatTabBar;
 import dev.parley.ui.FilterScreen;
+import dev.parley.ui.LinkCard;
 import dev.parley.ui.MembersPanel;
 import dev.parley.ui.UserCards;
 import dev.pane.Input;
@@ -128,6 +129,7 @@ public abstract class ChatScreenMixin extends Screen {
         g.pose().popPose();
         UserCards.render(g, font, width, height, mx, my);
         UserCards.renderCompact(g, font, mx, my);
+        LinkCard.render(g, font);
         PopupMenu.render(g, font, mx, my);
         ChannelPalette.render(g, font, mx, my);
     }

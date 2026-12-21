@@ -122,7 +122,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         ry = y
         rw = w
         rh = p.total
-        if (card) Theme.panel(g, x, y, w, p.total, f.color)
+        if (card) UserCards.background(g, x, y, w, p.total, f.color)
         var tip: String? = null
         val tips = ArrayList<Pair<IntArray, String>>()
         var cy = y + pad

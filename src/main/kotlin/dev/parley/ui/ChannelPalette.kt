@@ -88,8 +88,8 @@ object ChannelPalette {
         }
         val kept = all.filter { kind == ' ' || (kind == '@') == it.isPlayer }
         entries = if (text.isEmpty()) {
-            // nothing typed: what is unread first, the one open last
-            kept.sortedWith(compareBy({ it.tab === open && it.player == null }, { it.unread == 0 }))
+            // nothing typed: what is unread first, then the channels, then the DMs, the one open last of its group
+            kept.sortedWith(compareBy({ group(it) }, { it.tab === open && it.player == null }))
         } else {
             kept.mapNotNull { e ->
                 val alias = e.player ?: e.tab?.takeIf { !it.isCustom }?.name
@@ -99,6 +99,33 @@ object ChannelPalette {
                 .map { it.first }
         }
         return entries
+    }
+
+    /** Nothing typed, the list's groups in order: 0 unread, 1 channels, 2 DMs. */
+    private fun group(e: Entry): Int = when {
+        e.unread > 0 -> 0
+        !e.isPlayer -> 1
+        else -> 2
+    }
+
+    private val GROUPS = listOf("UNREAD", "CHANNELS", "DIRECT MESSAGES")
+
+    /** Which of [label]'s characters [query] matched, as [score] finds them, case aside; empty for none. */
+    internal fun matched(query: String, label: String): Set<Int> {
+        val q = query.lowercase()
+        val l = label.lowercase()
+        if (q.isEmpty()) return emptySet()
+        val at = l.indexOf(q)
+        if (at >= 0) return (at until at + q.length).toSet()
+        val out = HashSet<Int>()
+        var i = 0
+        for (c in q) {
+            val found = l.indexOf(c, i)
+            if (found < 0) return emptySet()
+            out += found
+            i = found + 1
+        }
+        return out
     }
 
     /**
@@ -138,6 +165,9 @@ object ChannelPalette {
     private const val ROWS = 8
     private const val PAD = 6
 
+    /** A group's heading, over its first row, while nothing is typed. */
+    private const val HEAD = 11
+
     @JvmStatic
     fun render(g: GuiGraphics, font: Font, mx: Int, my: Int) {
         hits.clear()
@@ -149,8 +179,14 @@ object ChannelPalette {
         val list = entries()
         picked = if (list.isEmpty()) 0 else picked.coerceIn(0, list.size - 1)
         val w = minOf(W, ChatFrame.w - 24)
-        val shown = minOf(ROWS, list.size).coerceAtLeast(1)
-        val h = PAD + FIELD_H + 4 + shown * ROW + 4 + 10 + PAD
+        val grouped = query().isEmpty()
+        val first = (picked - ROWS + 1).coerceAtLeast(0).coerceAtMost((list.size - ROWS).coerceAtLeast(0))
+        val visible = (first until minOf(list.size, first + ROWS)).toList()
+        // a heading over a group's first row, and over the top row of the list scrolled into a group
+        fun heading(i: Int): String? = if (!grouped || (i > first && group(list[i]) == group(list[i - 1]))) null else GROUPS[group(list[i])]
+        val heads = visible.count { heading(it) != null }
+        val shown = visible.size.coerceAtLeast(1)
+        val h = PAD + FIELD_H + 4 + shown * ROW + heads * HEAD + 4 + 10 + PAD
         val x = ChatFrame.x + (ChatFrame.w - w) / 2
         val y = ChatFrame.y + maxOf(24, (ChatFrame.h - h) / 4)
         box = intArrayOf(x, y, x + w, y + h)
@@ -166,13 +202,16 @@ object ChannelPalette {
         f.render(g, mx, my, 0f)
 
         // the rows, the picked one kept in view
-        val first = (picked - ROWS + 1).coerceAtLeast(0).coerceAtMost((list.size - ROWS).coerceAtLeast(0))
         var ry = y + PAD + FIELD_H + 4
         if (list.isEmpty()) {
             g.drawString(font, "Nowhere by that name", x + PAD + 4, ry + 4, Theme.FAINT, false)
         }
-        for (i in first until minOf(list.size, first + ROWS)) {
+        for (i in visible) {
             val e = list[i]
+            heading(i)?.let {
+                Theme.big(g, font, it, x + PAD + 4f, ry + 3.5f, Theme.FAINT, 0.75f, false)
+                ry += HEAD
+            }
             val rx0 = x + PAD
             val rx1 = x + w - PAD
             val over = mx in rx0 until rx1 && my in ry until ry + ROW
@@ -219,8 +258,18 @@ object ChannelPalette {
             room -= (font.width(hint) * 0.75f).toInt() + 4
         }
         val color = if (picked || e.unread > 0) Theme.TEXT else Theme.MUTED
-        g.drawString(font, Theme.fit(font, e.label, room), tx, y + 4, color, false)
+        val label = Theme.fit(font, e.label, room)
+        g.drawString(font, label, tx, y + 4, color, false)
+        // what was typed, under the letters it matched
+        val hit = matched(query().removePrefix("#").removePrefix("@").trim(), label)
+        for (c in hit) {
+            if (c >= label.length) continue
+            val cx = tx + font.width(label.substring(0, c))
+            g.fill(cx, y + 13, cx + font.width(label[c].toString()) - 1, y + 14, Theme.ACCENT)
+        }
     }
+
+    private fun query(): String = field?.value ?: ""
 
     private fun pick(list: List<Entry>, index: Int) {
         val e = list.getOrNull(index) ?: return

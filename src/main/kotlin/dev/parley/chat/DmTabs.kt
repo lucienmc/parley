@@ -434,12 +434,12 @@ object DmTabs {
         tab.channel.badge()
     } else tab.custom?.badge ?: !isMuted(tab.name)
 
-    fun isMuted(name: String): Boolean = name.lowercase() in Parley.config.muted
+    fun isMuted(name: String): Boolean = Parley.config.muted.any { it.equals(name, ignoreCase = true) }
 
     /** The player muted or not; saved in the config. */
     fun toggleMute(name: String) {
         val muted = Parley.config.muted
-        if (!muted.remove(name.lowercase())) muted += name.lowercase()
+        if (!muted.removeIf { it.equals(name, ignoreCase = true) }) muted += name.lowercase()
         Parley.config.save()
     }
 

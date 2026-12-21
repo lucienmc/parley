@@ -236,6 +236,20 @@ object Game {
     }
     *///?}
 
+    /** Where a click on [style] goes, if it is a link. */
+    //? if <1.21.9 {
+    fun url(style: Style): String? = style.clickEvent?.takeIf { it.action == ClickEvent.Action.OPEN_URL }?.value
+    //?} else {
+    /*fun url(style: Style): String? = (style.clickEvent as? ClickEvent.OpenUrl)?.uri()?.toString()
+    *///?}
+
+    /** [style] opening [url] on a click, a valid address. */
+    //? if <1.21.9 {
+    fun opens(style: Style, url: String): Style = style.withClickEvent(ClickEvent(ClickEvent.Action.OPEN_URL, url))
+    //?} else {
+    /*fun opens(style: Style, url: String): Style = style.withClickEvent(ClickEvent.OpenUrl(java.net.URI.create(url)))
+    *///?}
+
     /** The style of the character at [x] pixels into [line], null past its end. */
     fun styleAt(font: Font, line: FormattedCharSequence, x: Int): Style? {
         if (x < 0) return null

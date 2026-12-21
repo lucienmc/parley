@@ -83,6 +83,37 @@ object Scripts {
         emptyMap()
     }
 
+    /** What a script may be allowed: sending commands or chat, writing a line of its own in the chat. */
+    val PERMISSIONS = listOf("send", "notify")
+
+    /** The scripts' files, read or not, by name. */
+    fun files(): List<String> = runCatching {
+        Files.list(dir).use { s -> s.map { it.fileName.toString() }.filter { it.endsWith(".js") }.sorted().toList() }
+    }.getOrDefault(emptyList())
+
+    /** Whether [file] read without failing. */
+    fun running(file: String): Boolean = loaded.any { it.file == file }
+
+    /** Whether [file] may do [what]. */
+    fun allows(file: String, what: String): Boolean = what in allowed()[file].orEmpty()
+
+    /** [file] allowed [what] or not, written to `scripts.json`, the scripts read again. */
+    fun allow(file: String, what: String, on: Boolean) {
+        val all = allowed().mapValues { it.value.toMutableList() }.toMutableMap()
+        val list = all.getOrPut(file) { ArrayList() }
+        list.remove(what)
+        if (on) list += what
+        if (list.isEmpty()) all.remove(file)
+        runCatching {
+            Files.createDirectories(permissions.parent)
+            Files.writeString(permissions, com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(mapOf("allow" to all)))
+        }.onFailure { Parley.LOG.warn("Could not write {}: {}", permissions, it.toString()) }
+        reload()
+    }
+
+    /** Where scripts go, made if missing. */
+    fun folder(): Path = dir.also { runCatching { Files.createDirectories(it) } }
+
     private fun fail(file: String, what: String, e: Throwable? = null) {
         errors += file to what
         if (errors.size > 50) errors.removeAt(0)

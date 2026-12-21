@@ -57,6 +57,9 @@ class ParleyConfig {
     /** While playing, the chat app's compact feed in place of the game's chat lines. */
     var compactChat = true
 
+    /** A link's card shows its page's title and description, read from the site while the mouse is on it. */
+    var linkPreviews = false
+
     /** Your DeepL API key, for Translate on a message; a free one (DeepL API Free) ends in ":fx". */
     var deeplKey = ""
 
@@ -102,6 +105,11 @@ class ParleyConfig {
 
     /** The open chat's messages, in percent of the game's text size: 50 to 200. */
     var textSize = 100
+
+    /** How the open chat lays out messages: grouped under a header with faces, or one line each. */
+    enum class MessageLayout { GROUPED, COMPACT }
+
+    var messageLayout = MessageLayout.GROUPED
 
     /** The compact chat while playing, in percent of the game's text size; 0 for the game's chat scale. */
     var compactSize = 0

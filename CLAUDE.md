@@ -2,7 +2,8 @@
 
 The Minecraft chat as a chat app, Discord-like: a sidebar of channels and DM tabs, the open channel's messages
 grouped by sender with faces, a members list, player cards, filters, spam detection, history across sessions,
-translation, alerts. Client mod: Fabric, Minecraft 1.20.1, Mojang mappings, Kotlin (mixins in Java).
+translation, alerts. Client mod: Fabric, Minecraft 1.19.2 to 26.4 (see Build), Mojang mappings, Kotlin (mixins in Java).
+For players: `README.md`; the Modrinth page's text: `docs/modrinth.md`; example presets and scripts: `examples/`.
 
 Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbAKCY2mgw
 
@@ -48,7 +49,8 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 - **Mute never deletes**: muted players' messages are obscured or hidden from view (`muteMode`), still kept.
 - Menus stay short: what is about a player goes on their card (`ProfileView`), not in menus.
 - Settings: features that only add information start on; anything that sends a command, a sound or a
-  notification starts off. Labels say what you see.
+  notification starts off, and carries its tag in `ParleySettings` (`sends()`: a command or chat; `alerts()`: a
+  sound, toast or notification; `online()`: text off this computer). Pages stay by topic. Labels say what you see.
 - New code in Kotlin, ktlint_official style, `java`/`javax`/`kotlin` imports last. Nothing runs ktlint in the build
   yet, and the code is written to about 160 columns, so only follow its non-wrapping rules (import order, one
   KDoc per declaration, blank line before a commented declaration).
@@ -69,9 +71,9 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 | `server/` | Presets: `ServerPreset` (the JSON's shape, documented field by field), `PresetProfile` (a preset as a `ServerProfile`), `Presets` (loading, saving), `PlayerLists` (which of a network's servers we are on). Where no preset knows the server: `VanillaProfile`, `GenericChat` (shapes most servers share, for players we have seen), and `PresetMaker` (a preset from a real line, what `ui/PresetScreen` writes). |
 | `api/` | The plugin API: `ParleyApi`, `ParleyPlugin` (found by the `parley` entrypoint of a mod), `MenuItem`, `LineEvent`, and the two extension classes, `ServerProfile` (a server's chat) and `Channel` (a channel another mod adds). Public, no game or loader types; `Plugins` implements it and is the one place that asks the loader for entrypoints. |
 | `script/` | Scripts: the `.js` files of `config/parley/scripts/`, on Rhino with no Java visible and a time limit per call (`Sandbox`). `Scripts` gives them a `parley` object of the API; what sends or shows something is allowed per script in `config/parley/scripts.json`, off by default. `/parley reload` reads them again. Example: `examples/scripts/`. |
-| `chat/` | Logic, little drawing. `DmTabs` (tabs, channels, unread, what typed text is sent as), `ChatLine` (a parsed line), filters (`ChatFilters`, `FilterSuggest`, `ActionBarLines`, `Ads`, `ServerSenders`), memory (`History`/`HistoryStore` SQLite, `ChatHistory`, `Players`, `Profiles`, `Speakers`, `PacketSenders`: who a chat packet says sent a line), `Translate` (Ollama or DeepL), `DmAlerts`, `Prompts`, `Replacements`, `ChatKeys`. |
-| `ui/` | Drawing. `ChatApp` (the open chat's message pane, and the compact feed while playing), `ChatTabBar` (sidebar), `MembersPanel`, `UserCards` (in `UserCard.kt`)/`ProfileView` (player cards), `ChannelPalette` (Ctrl+Space), `TabList`/`TabListScreen` (player list), `ChatFrame` (where the app sits), dialogs (`FilterScreen`, `ChannelScreen`). |
-| `compat/` | Settings (`ParleySettings`, in Pane's settings kit; no Cloth Config), Mod Menu, and `Game`: the game's chat, players, text and HUD asked the same way on every version. |
+| `chat/` | Logic, little drawing. `DmTabs` (tabs, channels, unread, what typed text is sent as), `ChatLine` (a parsed line), filters (`ChatFilters`, `FilterSuggest`, `ActionBarLines`, `Ads`, `ServerSenders`), memory (`History`/`HistoryStore` SQLite, `ChatHistory`, `Players`, `Profiles`, `Speakers`, `PacketSenders`: who a chat packet says sent a line), `Translate` (Ollama or DeepL), `Links` (addresses found in messages, made to open), `LinkPreviews` (a page's title, off by default), `DmAlerts`, `Prompts`, `Replacements`, `ChatKeys`. |
+| `ui/` | Drawing. `ChatApp` (the open chat's message pane, and the compact feed while playing), `ChatTabBar` (sidebar), `MembersPanel`, `UserCards` (in `UserCard.kt`)/`ProfileView` (player cards), `ChannelPalette` (Ctrl+Space), `LinkCard` (where a hovered link goes), `TabList`/`TabListScreen` (player list), `ChatFrame` (where the app sits), dialogs (`FilterScreen`, `ChannelScreen`). |
+| `compat/` | Settings (`ParleySettings`, in Pane's settings kit; no Cloth Config; its Plugins page lists the mods' plugins and each script with its permissions, written to `scripts.json`), Mod Menu, and `Game`: the game's chat, players, text and HUD asked the same way on every version. |
 | `src/main/java/dev/parley/mixin/` | Hooks into `ChatScreen`, `ChatComponent`, `KeyboardHandler`, `MouseHandler`, the player list and command suggestions. |
 
 ## How the open chat fits together
@@ -83,13 +85,19 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
   (`ChatKeys`), then the palette, a search box or a card's box take it. Clicks (`parley$clickTab`): palette, popup
   menu, cards, message pane, sidebar, members list. Sending: `Replacements`, then `DmTabs.outgoing` decides what the
   text is sent as (`/msg`, `/r`, a channel's prefix).
+- **The header.** The three columns share one header (`ChatFrame.HEADER`): the server's name and the gear, the
+  channel's name and Search, Find player, their boxes at `BOX_TOP`..`BOX_BOTTOM`, one line under it
+  (`ChatFrame.headerLine`). The sidebar's list scrolls under its header.
+- **Two message layouts** (`messageLayout`): grouped (a header with face, name, rank and time over a sender's run of
+  messages) or one line each (time, small face and name before every message, the text's wrapped lines under its
+  start). A `Block` knows which, where its text starts (`textX`) and its area's top (`gap`).
 - **Coordinates.** The app's columns are laid out as if the frame were the whole screen and drawn translated by
   `ChatFrame.x/y` (the frame is a centered window when `chatWindow` is on). `ChatApp`, `ChatTabBar` and
   `MembersPanel` get frame coordinates; cards, menus and the palette work in screen coordinates. `ChatApp` also
   scales its messages by the text size from the pane's bottom left: `sx`/`sy` map the mouse in, `screenX`/`screenY`
   map back out. Scissors take screen coordinates whatever the pose (`ChatFrame.scissor`).
 - **Layers.** Drawn in this order, later on top: message pane, sidebar, members list, the docked card, the hover
-  card, the popup menu, the palette. Overlays also translate z (cards, menus and palette 400, the player list 500)
+  card, a link's card, the popup menu, the palette. Overlays also translate z (cards, menus and palette 400, the player list 500)
   so depth testing keeps them over anything drawn after them.
 - **Hover doesn't go through.** When the mouse is on a card or the palette is open, the columns below are given a
   far-away mouse (`ChatScreenMixin`, `covered`). Anything new drawn over the columns must be added to that check.

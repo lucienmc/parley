@@ -2,8 +2,12 @@ package dev.parley.compat
 
 import dev.pane.PixelIcon
 import dev.pane.Theme
+import dev.pane.settings.Lines
+import dev.pane.settings.Setting
 import dev.pane.settings.Settings
 import dev.pane.settings.SettingsScreen
+import dev.pane.settings.Text
+import dev.pane.settings.Toggle
 import dev.pane.settings.settings
 import dev.parley.Parley
 import dev.parley.ParleyConfig
@@ -11,10 +15,14 @@ import dev.parley.ParleyConfig.AdsMode
 import dev.parley.ParleyConfig.ChatFilter
 import dev.parley.ParleyConfig.ChatTab
 import dev.parley.ParleyConfig.DmAlerts
+import dev.parley.api.Plugins
 import dev.parley.chat.ChatFilters
+import dev.parley.chat.DmTabs
 import dev.parley.chat.History
+import dev.parley.chat.Notes
 import dev.parley.chat.Replacements
 import dev.parley.chat.Storage
+import dev.parley.script.Scripts
 import dev.parley.server.PresetProfile
 import dev.parley.server.Presets
 import dev.parley.ui.ChannelColors
@@ -40,6 +48,29 @@ object ParleySettings {
 
     private fun percent(v: Int) = "$v%"
 
+    private fun layout(v: ParleyConfig.MessageLayout) = when (v) {
+        ParleyConfig.MessageLayout.GROUPED -> "Grouped, with faces"
+        ParleyConfig.MessageLayout.COMPACT -> "One line each"
+    }
+
+    /** The tag of a setting that sends something to the server when on. */
+    private fun Setting.sends() {
+        tag = "Sends"
+        tagColor = Theme.YELLOW
+    }
+
+    /** The tag of a setting that makes a sound or a notification. */
+    private fun Setting.alerts() {
+        tag = "Alerts"
+        tagColor = Theme.ORANGE
+    }
+
+    /** The tag of a setting that sends text off this computer. */
+    private fun Setting.online() {
+        tag = "Online"
+        tagColor = Theme.CYAN
+    }
+
     private fun muteMode(m: ParleyConfig.MuteMode) = when (m) {
         ParleyConfig.MuteMode.OBSCURE -> "Obscured"
         ParleyConfig.MuteMode.HIDE -> "Hidden"
@@ -60,11 +91,16 @@ object ParleySettings {
 
     /** The config saved, and what is made from it again. */
     fun save() {
+        // lines added and left empty
+        for (list in listOf(Parley.config.favorites, Parley.config.muted, Parley.config.serverSenders)) {
+            list.replaceAll { it.trim() }
+            list.removeIf { it.isEmpty() }
+        }
         Parley.config.save()
         Parley.reload()
     }
 
-    /** Its pages, for its screen or a hub's: made fresh each time, so the presets' defaults are read again. */
+    /** Its pages: made fresh each time, so the presets' defaults are read again. */
     fun settings(): Settings = settings("Parley", Theme.ACCENT, { Parley.config }, { Parley.defaults() }) {
         onChange = { Parley.reload() }
         onSave = ::save
@@ -93,6 +129,14 @@ object ParleySettings {
                     description = "Mute someone from their card or a right-click. Their messages are never deleted, only kept from view; " +
                         "obscured ones show on a click"
                     keywords = listOf("mute", "ignore", "block", "hide")
+                }
+            }
+            section("Links") {
+                toggle("Link previews", ParleyConfig::linkPreviews) {
+                    online()
+                    description = "The page's title and description on hovering a link, read from the site, which then " +
+                        "sees your IP address. Off: only the address it opens"
+                    keywords = listOf("url", "website", "embed", "privacy")
                 }
             }
             section("Sorting lines") {
@@ -153,6 +197,11 @@ object ParleySettings {
 
         page("Look", PixelIcon.LOOK) {
             section("Open chat") {
+                choice("Messages", ParleyConfig::messageLayout, ::layout) {
+                    description = "Grouped: a player's messages in a row under their face, name and time. One line each: " +
+                        "the time, a small face and the name before every message, so more fit"
+                    keywords = listOf("compact", "cozy", "density", "irc")
+                }
                 toggle("Open chat in a window", ParleyConfig::chatWindow) {
                     description = "In the middle of the screen, the game around it, instead of the whole screen"
                 }
@@ -203,12 +252,14 @@ object ParleySettings {
         page("DMs", PixelIcon.DMS) {
             section("Alerts") {
                 choice("Toast for", ParleyConfig::dmAlerts, ::whose) {
+                    alerts()
                     description = "Whose DMs pop up as a toast. Right-click a player's tab to favorite them, or to set it for them alone"
                 }
                 choice("Desktop notification for", ParleyConfig::dmDesktopFor, ::whose) {
+                    alerts()
                     description = "From your system too, while the game isn't the window in front"
                 }
-                toggle("Sound", ParleyConfig::dmSound)
+                toggle("Sound", ParleyConfig::dmSound) { alerts() }
             }
             section("While playing") {
                 toggle("Latest DMs in the closed chat", ParleyConfig::dmOverlay) {
@@ -223,6 +274,7 @@ object ParleySettings {
                     description = "Green while they are in the server's player list (Tab), grey otherwise"
                 }
                 toggle("Answer with the reply command", ParleyConfig::dmReplyWithR) {
+                    sends()
                     description = "In a player's tab, the server's reply command (/r) instead of /msg while they are who " +
                         "you last talked with, where the server has one"
                     keywords = listOf("/r", "msg")
@@ -230,9 +282,45 @@ object ParleySettings {
             }
         }
 
+        // no reset on these: it would drop everyone in one click
+        page("Players", PixelIcon.STAR) {
+            section {
+                add(Lines("Favorites", { Parley.config.favorites }, null)) {
+                    description = "Their tabs are always there, first. The star on a player's card adds them too"
+                    hint = "Player name"
+                    noun = "favorite"
+                }
+                add(Lines("Muted", { Parley.config.muted }, null)) {
+                    description = "No alerts for their DMs, their messages obscured or hidden (Chat page). Nothing is deleted"
+                    hint = "Player name"
+                    noun = "muted player"
+                    keywords = listOf("ignore", "block")
+                }
+            }
+            section("Names and notes") {
+                val named = (Parley.config.nicks.keys + Parley.config.notes.keys).sorted()
+                if (named.isEmpty()) {
+                    custom("", 12, { g, x, y, _ ->
+                        g.drawString(Minecraft.getInstance().font, "None yet: give one on a player's card", x, y + 2, Theme.MUTED, false)
+                    })
+                }
+                for (name in named) {
+                    add(Text("$name: shown as", { DmTabs.nick(name).orEmpty() }, { DmTabs.setNick(name, it) }, null)) {
+                        hint = "Their name"
+                        keywords = listOf("nick", "nickname")
+                    }
+                    add(Text("$name: note", { Notes.get(name).orEmpty() }, { Notes.set(name, it) }, null)) {
+                        hint = "Only you see it"
+                        wide = true
+                    }
+                }
+            }
+        }
+
         page("Channels", PixelIcon.CHANNELS) {
             section {
                 text("Global switches with", ParleyConfig::globalSwitch) {
+                    sends()
                     description = "Sent as /<this> on opening Global, so what is typed in it goes to everyone; empty: nothing"
                     hint = "global"
                     cleaner = { it.trim().removePrefix("/") }
@@ -255,6 +343,14 @@ object ParleySettings {
                     keywords = listOf("color", "colour", "ads", "system")
                 }
             }
+            section("Unread badges") {
+                toggle("Server", ParleyConfig::serverBadge) {
+                    description = "Its unread count as a red badge; off, a dim number. A teleport request is red anyway"
+                }
+                toggle("Spam", ParleyConfig::spamBadge) {
+                    description = "Its unread count as a red badge; off, a dim number"
+                }
+            }
             section("Your channels") {
                 entries("Channels", ParleyConfig::chatTabs, { ChatTab("New channel", "", true, "", "", true, "") }, {
                     description = "Between Global and the players' tabs: the lines they show, and the channel they switch to"
@@ -275,6 +371,7 @@ object ParleySettings {
                         check = ::regexCheck
                     }
                     text("Switch with", ChatTab::switch) {
+                        sends()
                         description = "Sent as /<this> on opening it; empty: nothing"
                         cleaner = { it.trim().removePrefix("/") }
                     }
@@ -314,6 +411,12 @@ object ParleySettings {
                     description = "Server lines shown over the hotbar instead of the chat, a regex each. Right-click one " +
                         "in the chat › Show in action bar adds it"
                     check = ::regexCheck
+                }
+                add(Lines("Server senders", { Parley.config.serverSenders }, null)) {
+                    description = "What looks like a player but is the server, as [Info] Tip: its lines go to # Server. " +
+                        "Right-click one in the chat › Sort as › Server message adds it"
+                    hint = "[Info] Tip"
+                    noun = "sender"
                 }
                 lines("Replacements", ParleyConfig::replacements) {
                     description = "Corrections to what you send, in chat, tabs and /msg: regex" + Replacements.ARROW + "replacement"
@@ -391,6 +494,7 @@ object ParleySettings {
             }
             section("DeepL") {
                 text("DeepL API key", ParleyConfig::deeplKey) {
+                    online()
                     description = "Without a local model, for Translate when you right-click a message; only that message " +
                         "is sent. A free key: deepl.com/pro-api, DeepL API Free, 500,000 characters a month"
                     cleaner = { it.trim() }
@@ -401,6 +505,53 @@ object ParleySettings {
                     description = "Words kept as they are, with what they mean, on top of the server's own"
                     hint = "is = island"
                     noun = "word"
+                }
+            }
+        }
+
+        page("Plugins", PixelIcon.PLUGINS) {
+            section("Mods") {
+                val mods = Plugins.started
+                custom("", maxOf(1, mods.size) * 11 + 1, { g, x, y, _ ->
+                    val font = Minecraft.getInstance().font
+                    if (mods.isEmpty()) g.drawString(font, "No mod adds to Parley", x, y + 1, Theme.MUTED, false)
+                    for ((i, m) in mods.withIndex()) {
+                        val (name, ok) = m
+                        g.drawString(font, name, x, y + 1 + i * 11, Theme.TEXT, false)
+                        val state = if (ok) "running" else "failed to start, see the log"
+                        g.drawString(font, state, x + 150, y + 1 + i * 11, if (ok) Theme.GREEN else Theme.RED, false)
+                    }
+                }) {
+                    keywords = listOf("plugin", "mod", "api")
+                }
+            }
+            section("Scripts") {
+                action("Your scripts", "Open folder", { open(Scripts.folder()) }) {
+                    description = "config/parley/scripts: a .js file each, a plugin in JavaScript with no Java visible. " +
+                        "Examples come with Parley's source"
+                    keywords = listOf("js", "javascript", "script", "folder")
+                }
+                action("Read them again", "Reload", { Scripts.reload() }) {
+                    description = "After editing one, as /parley reload does"
+                }
+                for (file in Scripts.files()) {
+                    val failed = Scripts.errors.lastOrNull { it.first == file }?.second
+                    custom(file, 10, { g, x, y, _ ->
+                        val font = Minecraft.getInstance().font
+                        val (text, color) = when {
+                            Scripts.running(file) -> "Running" to Theme.GREEN
+                            failed != null -> Theme.fit(font, "Failed: $failed", 360) to Theme.RED
+                            else -> "Not read yet: Reload" to Theme.FAINT
+                        }
+                        g.drawString(font, text, x, y, color, false)
+                    })
+                    add(Toggle("$file may send commands and chat", { Scripts.allows(file, "send") }, { Scripts.allow(file, "send", it) }, { false })) {
+                        sends()
+                        description = "parley.send: as if you typed it. Off, the script's sends are refused and logged"
+                    }
+                    add(Toggle("$file may write in the chat", { Scripts.allows(file, "notify") }, { Scripts.allow(file, "notify", it) }, { false })) {
+                        description = "parley.notify: a grey line of its own, only you see it"
+                    }
                 }
             }
         }

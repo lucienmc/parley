@@ -1,0 +1,44 @@
+{
+  "name": "Example Network",
+  "addresses": [
+    "play.example.net",
+    "example.net"
+  ],
+  "chat": {
+    "sent": "^\\[me -> (?<name>\\w+)\\] (?<message>.*)$",
+    "dm": "^\\[(?<name>\\w+) -> me\\] (?<message>.*)$",
+    "line": "^(?:\\[(?<rank>[^\\]]+)\\] )?(?<name>\\w+): (?<message>.*)$"
+  },
+  "commands": {
+    "dm": "msg {name} ",
+    "reply": "r ",
+    "ignore": "ignore {name}",
+    "maxLength": 256
+  },
+  "glossary": [
+    "gg, ty, np = chat slang, unchanged"
+  ],
+  "defaults": {
+    "globalSwitch": "",
+    "chatTabs": [
+      {
+        "name": "Staff",
+        "short": "S",
+        "enabled": true,
+        "pattern": "^\\[Staff\\] ",
+        "switch": "",
+        "badge": true,
+        "servers": "",
+        "color": ""
+      }
+    ],
+    "chatFilters": [
+      {
+        "name": "Auto announcements",
+        "enabled": true,
+        "pattern": "^\\[Announcement\\] "
+      }
+    ],
+    "replacements": []
+  }
+}

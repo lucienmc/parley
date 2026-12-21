@@ -20,12 +20,18 @@ import net.minecraft.client.gui.components.toasts.ToastComponent
 /*import net.minecraft.client.gui.GuiGraphicsExtractor
 *///?}
 
-/** A DM, as a toast with the sender's head. More from the same player update the same toast. */
+/**
+ * A DM, as a toast with the sender's head: their name in their color, up to two lines of what they wrote, a count
+ * once there are more. More from the same player update the same toast. [notice]s are news, not DMs: the accent's
+ * stripe and their own icon.
+ */
 class DmToast private constructor(
     private val key: String,
     private val from: String,
     private var message: String,
     private val icon: Icon,
+    /** The sender, for their name's color; null for a notice. */
+    private val player: String? = null,
 ) : Toast {
     private var count = 1
     private var changed = true
@@ -70,17 +76,44 @@ class DmToast private constructor(
 
     private fun visibility() = if (shownFor < SHOWN_MS) Toast.Visibility.SHOW else Toast.Visibility.HIDE
 
+    /** How many lines of text it has room for: its first message's, as the game reserves its place only once. */
+    private val rows by lazy { lines(Minecraft.getInstance().font, 2).size }
+
+    /** The message as drawn: [max] lines at most, the last cut short. */
+    private fun lines(font: Font, max: Int): List<String> {
+        val room = width() - TEXT_X - 6
+        if (max < 2) return listOf(Theme.fit(font, message, room))
+        val all = font.split(net.minecraft.network.chat.Component.literal(message), room).map { seq ->
+            val b = StringBuilder()
+            seq.accept { _, _, cp ->
+                b.appendCodePoint(cp)
+                true
+            }
+            b.toString()
+        }
+        if (all.size <= 2) return all
+        return listOf(all[0], Theme.fit(font, all.drop(1).joinToString(" "), room))
+    }
+
+    override fun height(): Int = if (rows > 1) 41 else 32
+
     private fun draw(g: GuiGraphics, font: Font, time: Long) {
         seen(time)
-        Theme.card(g, 0, 0, width(), height(), Theme.PURPLE)
-        icon.draw(g, 8, 8)
-        val title = if (count > 1) "$from ($count)" else from
-        g.drawString(font, Theme.fit(font, title, width() - 38), 30, 7, Theme.PURPLE, false)
-        g.drawString(font, Theme.fit(font, message, width() - 38), 30, 18, Theme.TEXT, false)
+        val h = height()
+        Theme.card(g, 0, 0, width(), h, if (player != null) Theme.PURPLE else Theme.ACCENT)
+        icon.draw(g, 8, (h - 16) / 2)
+        // the count as a badge at the title's end
+        val badge = if (count > 1) ChatTabBar.badgeWidth(font, count) + 4 else 0
+        val title = Theme.fit(font, from, width() - TEXT_X - 6 - badge)
+        val color = player?.let { NameColors.tab(it) } ?: Theme.TEXT
+        g.drawString(font, title, TEXT_X, 7, color, false)
+        if (count > 1) ChatTabBar.badge(g, font, count, TEXT_X + font.width(title) + 4, 7)
+        for ((i, line) in lines(font, rows).withIndex()) g.drawString(font, line, TEXT_X, 18 + i * 10, Theme.MUTED, false)
     }
 
     companion object {
         private const val SHOWN_MS = 5_000L
+        private const val TEXT_X = 30
 
         //? if <1.21.2 {
         private fun toasts(): ToastComponent = Minecraft.getInstance().toasts
@@ -97,7 +130,7 @@ class DmToast private constructor(
         fun show(from: String, title: String, message: String) {
             val open = toasts().getToast(DmToast::class.java, from.lowercase())
             if (open == null) {
-                toasts().addToast(DmToast(from.lowercase(), title, message, Icon.of(Slots.head(from))))
+                toasts().addToast(DmToast(from.lowercase(), title, message, Icon.of(Slots.head(from)), from))
             } else {
                 open.message = message
                 open.count++

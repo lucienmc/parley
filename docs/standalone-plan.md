@@ -147,4 +147,18 @@ Phase 5, builds: Pane and Parley build with Stonecutter for 1.19.2, 1.20.1, 1.21
 1.20.1 (see CLAUDE.md's Build). All compile and pass the tests; only 1.20.1 has been played. Left of phase 5: launch
 each version in game (mixin targets, drawing on 1.21.6+ and 26), then CI.
 
-Next: phase 6 (redesign: ask what is disliked; settings groups; README, Modrinth, examples).
+Phase 6, redesign and release (asked first: the open chat's layout stays; the rest was disliked):
+- Open chat: a "One line each" message layout beside the grouped one; one header shared by the three columns
+  (server and gear, channel and Search, Find player), the input's box as the header's.
+- While playing: the compact chat's stripe only on a channel's or a DM's lines, no tints; the DM widget names who
+  wrote and how many, shows online favorites as faces, leaves offline ones out; the DM toast in the sender's color,
+  two lines of the message, the count as a badge.
+- Menus (Pane's `PopupMenu`): Theme tokens only, the title inside the box, labels cut at 220; the message menu titled
+  with its sender; the action bar lines in a menu of their own. The palette: groups (unread, channels, DMs) while
+  nothing is typed, the matched letters underlined.
+- Settings: pages by topic, with tags on what sends a command (`Sends`), alerts (`Alerts`) or goes online
+  (`Online`); a Plugins page (the mods' plugins, each script's permissions).
+- Release: `README.md`, `docs/modrinth.md`, `examples/servers/` (a preset, explained) and `examples/scripts/away.js`.
+
+Left: play the new look in game (none of it was yet), the other versions in game, CI,
+screenshots for Modrinth.

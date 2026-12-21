@@ -40,7 +40,7 @@ object MembersPanel {
     private const val FACE = 8
 
     /** The find box over the list, while wide. */
-    private const val TOP = 18
+    private const val TOP = ChatFrame.HEADER
 
     /** Room left at the screen's bottom for the input line, without the chat app. */
     private const val INPUT = 16
@@ -206,7 +206,7 @@ object MembersPanel {
     }
 
     /** The corner button that folds the list to faces, or back. */
-    private fun foldButton(x: Int, w: Int, wide: Boolean): IntArray = if (wide) intArrayOf(x + w - 13, 3, x + w - 3, TOP - 3) else intArrayOf(x + 1, 1, x + w - 1, 11)
+    private fun foldButton(x: Int, w: Int, wide: Boolean): IntArray = if (wide) intArrayOf(x + w - 13, ChatFrame.BOX_TOP, x + w - 3, ChatFrame.BOX_BOTTOM) else intArrayOf(x + 1, 1, x + w - 1, 11)
 
     /** Who the mouse is on, and since when: their small card after a moment. */
     private var hoverName: String? = null
@@ -214,7 +214,7 @@ object MembersPanel {
     private const val CARD_MS = 250L
 
     /** The find box's place, at the list's top. */
-    private fun findBox(x: Int, w: Int): IntArray = intArrayOf(x + 4, 3, x + w - 16, TOP - 3)
+    private fun findBox(x: Int, w: Int): IntArray = intArrayOf(x + 4, ChatFrame.BOX_TOP, x + w - 16, ChatFrame.BOX_BOTTOM)
 
     @JvmStatic
     fun render(g: GuiGraphics, font: Font, width: Int, height: Int, mx: Int, my: Int) {
@@ -235,6 +235,7 @@ object MembersPanel {
         g.fill(x, 0, width, bottom, ChatFrame.background())
         g.fill(x, 0, width, bottom, ChatTabBar.SIDE_SHADE)
         foldButton(g, font, x, w, wide, mx, my)
+        if (wide) ChatFrame.headerLine(g, x, width)
         val box = find
         if (wide && box != null) {
             val (bx0, by0, bx1, by1) = findBox(x, w)
