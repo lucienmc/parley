@@ -69,7 +69,7 @@ class ProfileView(val name: String, private val mode: Mode) {
 
     /** The wheel at a screen point: the note scrolls if it is under it. True if it did. */
     fun scroll(mx: Double, my: Double, delta: Double): Boolean {
-        if (!note.isMouseOver(mx, my)) return false
+        if (!note.over(mx, my)) return false
         note.mouseScrolled(mx, my, delta)
         return true
     }
@@ -145,7 +145,7 @@ class ProfileView(val name: String, private val mode: Mode) {
         g.pose().pushPose()
         g.pose().translate(-ox.toFloat(), -oy.toFloat(), 0f)
         nick.render(g, mx + ox, my + oy, 0f)
-        note.render(g, mx + ox, my + oy, 0f)
+        note.draw(g, mx + ox, my + oy, 0f)
         message?.render(g, mx + ox, my + oy, 0f)
         g.pose().popPose()
 
@@ -327,9 +327,9 @@ class ProfileView(val name: String, private val mode: Mode) {
     /** A click in screen coordinates: a box takes the keys, else a button; true if it was on the view. */
     fun click(mx: Double, my: Double, button: Int): Boolean {
         for (box in listOfNotNull(nick, note, message)) {
-            if (box.isMouseOver(mx, my)) {
+            if (box.over(mx, my)) {
                 focus(box)
-                box.mouseClicked(mx, my, button)
+                box.click(mx, my, button)
                 return true
             }
         }
@@ -369,14 +369,14 @@ class ProfileView(val name: String, private val mode: Mode) {
             key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_TAB -> blur()
             enter && box === nick -> blur()
             enter && box === message -> send()
-            else -> box.keyPressed(key, scan, mods)
+            else -> box.key(key, scan, mods)
         }
         return true
     }
 
     fun char(codePoint: Int, mods: Int): Boolean {
         val box = focused ?: return false
-        for (c in Character.toChars(codePoint)) box.charTyped(c, mods)
+        for (c in Character.toChars(codePoint)) box.char(c, mods)
         return true
     }
 
