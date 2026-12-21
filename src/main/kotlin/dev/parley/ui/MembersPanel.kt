@@ -347,13 +347,7 @@ object MembersPanel {
 
     private const val PING_SCALE = 0.5f
 
-    private fun ping(ms: Int): Pair<String, Int> = when {
-        ms <= 0 -> "?" to Theme.FAINT
-        ms < 80 -> "$ms" to Theme.MONEY
-        ms < 150 -> "$ms" to Theme.TIME
-        ms < 300 -> "$ms" to Theme.WARN
-        else -> "${minOf(ms, 9999)}" to Theme.ARENA
-    }
+    private fun ping(ms: Int): Pair<String, Int> = PlayerRows.pingText(ms) to PlayerRows.pingColor(ms)
 
     /** A click on a member opens their card; on a heading folds its group; on the find box, it takes the keys. True if it was on the list. */
     @JvmStatic

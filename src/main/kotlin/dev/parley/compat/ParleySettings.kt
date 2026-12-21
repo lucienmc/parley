@@ -95,9 +95,6 @@ object ParleySettings {
                         "obscured ones show on a click"
                     keywords = listOf("mute", "ignore", "block", "hide")
                 }
-                toggle("Better player list", ParleyConfig::betterTabList) {
-                    description = "The player list (Tab) in Parley's look: favorites and players you DM first, ping in ms, your nicks for them. Off: the game's"
-                }
             }
             section("Sorting lines") {
                 toggle("Server messages in their own channel", ParleyConfig::serverChannel) {

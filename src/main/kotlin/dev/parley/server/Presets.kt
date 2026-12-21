@@ -68,6 +68,21 @@ object Presets {
         to
     }.onFailure { Parley.LOG.warn("Could not copy the preset {}: {}", p.name, it.toString()) }.getOrNull()
 
+    /**
+     * A preset made in game, saved in the player's folder under [name] (made safe as a file's; a taken one gets a
+     * number) and read at once. The file written, or null when it could not be.
+     */
+    fun save(preset: ServerPreset, name: String): Path? = runCatching {
+        Files.createDirectories(userDir)
+        val base = name.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('.').ifEmpty { "server" }
+        var file = userDir.resolve("$base.json")
+        var n = 2
+        while (Files.exists(file)) file = userDir.resolve("$base-${n++}.json")
+        Files.writeString(file, ServerPreset.write(preset))
+        load()
+        file
+    }.onFailure { Parley.LOG.warn("Could not save the preset {}: {}", name, it.toString()) }.getOrNull()
+
     /** Whether any preset has settings of its own to start from. */
     fun hasDefaults(): Boolean = all.any { it.preset.defaults != null }
 }

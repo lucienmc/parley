@@ -1,6 +1,7 @@
 package dev.parley.server
 
 import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import dev.parley.ParleyConfig
 
 /**
@@ -68,7 +69,11 @@ class ServerPreset(
 
     companion object {
         private val GSON = Gson()
+        private val PRETTY = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
 
         fun read(json: String): ServerPreset = GSON.fromJson(json, ServerPreset::class.java)
+
+        /** The preset as the JSON a file holds, for one made in game. */
+        fun write(preset: ServerPreset): String = PRETTY.toJson(preset)
     }
 }

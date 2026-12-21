@@ -4,7 +4,7 @@ import dev.pane.PopupMenu
 import dev.pane.Theme
 
 /**
- * A channel another mod adds between the config's channels and Spam, as Skynet's # Arena: the lines it [owns]
+ * A channel another mod adds between the config's channels and Spam (a minigame's, say): the lines it [owns]
  * (formatting stripped) are in it, and out of the chat unless they are [news]. Shown while [shown].
  */
 abstract class Channel(val name: String, val short: String) {

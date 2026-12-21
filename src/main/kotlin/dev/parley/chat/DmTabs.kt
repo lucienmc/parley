@@ -3,6 +3,7 @@ package dev.parley.chat
 import dev.pane.PopupMenu
 import dev.parley.Channel
 import dev.parley.Parley
+import dev.parley.api.Plugins
 import dev.parley.ParleyConfig
 import dev.parley.ui.ChannelColors
 import dev.parley.ui.ChatPeek
@@ -217,6 +218,9 @@ object DmTabs {
     /** Keeps a DM in its player's tab, opening the tab if needed. Called for every new chat message. */
     @JvmStatic
     fun record(message: Component, addedTime: Int, tag: GuiMessageTag?) {
+        if (Parley.active() && !restored(tag)) {
+            ChatFormatting.stripFormatting(message.string)?.let { Plugins.line(it, ChatLine.parse(it)) }
+        }
         val line = dm(message)
         if (line == null) {
             ChatPeek.add(message)

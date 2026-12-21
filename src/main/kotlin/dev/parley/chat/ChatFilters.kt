@@ -14,6 +14,9 @@ import java.util.regex.PatternSyntaxException
 object ChatFilters {
     private var patterns: List<Pattern> = emptyList()
 
+    /** What plugins and scripts hide besides the config's ([dev.parley.api.ParleyApi.hideLines]). */
+    val plugins: MutableList<Pattern> = java.util.concurrent.CopyOnWriteArrayList()
+
     /** After the config changed. */
     fun reload(config: ParleyConfig) {
         patterns = compile(config)
@@ -41,7 +44,7 @@ object ChatFilters {
         if (ActionBarLines.takes(message, text)) return true
         // every line seen once, as it comes: ads are told by how often they are said
         if (Ads.observe(text) && Ads.hide()) return true
-        return patterns.isNotEmpty() && matches(patterns, text)
+        return (patterns.isNotEmpty() && matches(patterns, text)) || (plugins.isNotEmpty() && matches(plugins, text))
     }
 
     fun matches(patterns: List<Pattern>, text: String): Boolean = patterns.any { it.matcher(text).find() }

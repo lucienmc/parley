@@ -22,6 +22,7 @@ import dev.parley.chat.ServerSenders
 import dev.parley.chat.Speakers
 import dev.parley.chat.Translate
 import dev.parley.chat.Vibes
+import dev.parley.server.PresetProfile
 import net.minecraft.ChatFormatting
 import net.minecraft.client.GuiMessage
 import net.minecraft.client.GuiMessageTag
@@ -860,6 +861,10 @@ object ChatApp {
         }
         if (!m.dm && Ads.markable(m.text)) {
             sort += if (Ads.isAd(m.text)) PopupMenu.Item("Not spam", "✔") { Ads.unmark(m.text) } else PopupMenu.Item("Spam", "⚠") { Ads.mark(m.text) }
+        }
+        // no preset reads this server's chat: this line can teach it
+        if (Parley.profile() !is PresetProfile && mc.currentServer != null) {
+            sort += PopupMenu.Item("Teach Parley this chat…", "✎") { mc.setScreen(PresetScreen(screen, m.component)) }
         }
         if (!m.player && !m.dm) {
             sort += PopupMenu.Item("In the action bar…", "▭") {

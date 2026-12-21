@@ -2,7 +2,6 @@ package dev.parley.ui
 
 import dev.pane.ScrollBar
 import dev.pane.Theme
-import dev.parley.Parley
 import dev.parley.chat.DmTabs
 import dev.parley.chat.Vibes
 import net.minecraft.ChatFormatting
@@ -26,13 +25,9 @@ import net.minecraft.world.scores.Scoreboard
  * then scrolled with the wheel while Tab is held; a click while it shows opens it as a screen ([TabListScreen]).
  */
 object TabList {
-    @JvmStatic
-    fun on(): Boolean = Parley.config.betterTabList
-
     /** Favorites first, then whom you have a tab open with; the server's order otherwise. */
     @JvmStatic
     fun sort(players: List<PlayerInfo>): List<PlayerInfo> {
-        if (!on()) return players
         return players.sortedBy { rank(it.profile.name) }
     }
 
@@ -88,7 +83,7 @@ object TabList {
 
     /** Whether the list was drawn just now: Tab is held, or its screen is open. */
     @JvmStatic
-    fun showing(): Boolean = on() && System.currentTimeMillis() - lastFrame < 150
+    fun showing(): Boolean = System.currentTimeMillis() - lastFrame < 150
 
     /** The wheel, or a key, moves the list by [rows] (down for more than 0). */
     @JvmStatic
@@ -274,17 +269,10 @@ object TabList {
     private fun cut(font: Font, text: Component, width: Int): FormattedText =
         FormattedText.composite(font.substrByWidth(text, maxOf(0, width - font.width("…"))), FormattedText.of("…"))
 
-    /** The ping in ms, its right edge at [right]: colored by how bad it is, grey while unknown. */
+    /** The ping in ms, its right edge at [right]. */
     private fun ping(g: GuiGraphics, font: Font, right: Int, y: Int, ms: Int) {
-        val text = if (ms <= 0) "?" else if (ms > 9999) "9999+" else ms.toString()
-        val color = when {
-            ms <= 0 -> Theme.FAINT
-            ms < 80 -> Theme.MONEY
-            ms < 150 -> Theme.TIME
-            ms < 300 -> Theme.WARN
-            else -> Theme.ARENA
-        }
-        g.drawString(font, text, right - font.width(text), y, color, false)
+        val text = PlayerRows.pingText(ms)
+        g.drawString(font, text, right - font.width(text), y, PlayerRows.pingColor(ms), false)
     }
 
     private val SCALES = floatArrayOf(1f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f)

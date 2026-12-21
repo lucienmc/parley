@@ -55,8 +55,10 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 | `Parley.kt` | Entry point and the API other mods use (below). `profile()` picks the server's profile by address. |
 | `ParleyConfig.kt` | `config/parley.json`. Data goes in `<game dir>/parley/`, per account in `parley/<uuid>/`. |
 | `ServerProfile.kt`, `Channel.kt` | The two extension interfaces: a server's chat, a channel another mod adds. |
-| `server/` | Presets: `ServerPreset` (the JSON's shape, documented field by field), `PresetProfile` (a preset as a `ServerProfile`), `Presets` (loading), `PlayerLists` (which of a network's servers we are on). |
-| `chat/` | Logic, little drawing. `DmTabs` (tabs, channels, unread, what typed text is sent as), `ChatLine` (a parsed line), filters (`ChatFilters`, `FilterSuggest`, `ActionBarLines`, `Ads`, `ServerSenders`), memory (`History`/`HistoryStore` SQLite, `ChatHistory`, `Players`, `Profiles`, `Speakers`), `Translate` (Ollama or DeepL), `DmAlerts`, `Prompts`, `Replacements`, `ChatKeys`. |
+| `server/` | Presets: `ServerPreset` (the JSON's shape, documented field by field), `PresetProfile` (a preset as a `ServerProfile`), `Presets` (loading, saving), `PlayerLists` (which of a network's servers we are on). Where no preset knows the server: `GenericChat` (shapes most servers share, for players we have seen), and `PresetMaker` (a preset from a real line, what `ui/PresetScreen` writes). |
+| `api/` | The plugin API: `ParleyApi`, `ParleyPlugin` (found by the `parley` entrypoint of a mod), `MenuItem`, `LineEvent`. Public, no game or loader types; `Plugins` implements it and is the one place that asks the loader for entrypoints. |
+| `script/` | Scripts: the `.js` files of `config/parley/scripts/`, on Rhino with no Java visible and a time limit per call (`Sandbox`). `Scripts` gives them a `parley` object of the API; what sends or shows something is allowed per script in `config/parley/scripts.json`, off by default. `/parley reload` reads them again. Example: `examples/scripts/`. |
+| `chat/` | Logic, little drawing. `DmTabs` (tabs, channels, unread, what typed text is sent as), `ChatLine` (a parsed line), filters (`ChatFilters`, `FilterSuggest`, `ActionBarLines`, `Ads`, `ServerSenders`), memory (`History`/`HistoryStore` SQLite, `ChatHistory`, `Players`, `Profiles`, `Speakers`, `PacketSenders`: who a chat packet says sent a line), `Translate` (Ollama or DeepL), `DmAlerts`, `Prompts`, `Replacements`, `ChatKeys`. |
 | `ui/` | Drawing. `ChatApp` (the open chat's message pane, and the compact feed while playing), `ChatTabBar` (sidebar), `MembersPanel`, `UserCards` (in `UserCard.kt`)/`ProfileView` (player cards), `ChannelPalette` (Ctrl+Space), `TabList`/`TabListScreen` (player list), `ChatFrame` (where the app sits), dialogs (`FilterScreen`, `ChannelScreen`). |
 | `compat/` | Settings (`ParleySettings`, in Pane's settings kit; no Cloth Config) and Mod Menu. |
 | `src/main/java/dev/parley/mixin/` | Hooks into `ChatScreen`, `ChatComponent`, `KeyboardHandler`, `MouseHandler`, the player list and command suggestions. |
@@ -86,6 +88,9 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
   name's screen rectangle. It opens touching the name and stays while the mouse is on the name or the card.
 
 ## Used by other mods
+
+New code uses the plugin API (`dev.parley.api`, see Layout). The `Parley` lists below (`register`, `channels`, `playerMenu`...)
+are deprecated and stay only until `../skyblocknet-economy`'s glue is moved to the API; then they go.
 
 `../skyblocknet-economy` (its glue, `SkyblockChat.kt`, and its core) uses: `Parley` (`register`, `profile`,
 `channels`, `playerMenu`, `serverMenu`, `dmListeners`, `sentListeners`, `ownLines`, `settings`, `hidesTabList`,

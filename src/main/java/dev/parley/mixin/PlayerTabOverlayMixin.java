@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** The player list: Parley's own (TabList) in place of the game's while "Better player list" is on. */
+/** The player list: Parley's own (TabList) in place of the game's. */
 @Mixin(PlayerTabOverlay.class)
 public abstract class PlayerTabOverlayMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
@@ -26,7 +26,6 @@ public abstract class PlayerTabOverlayMixin {
             ci.cancel();
             return;
         }
-        if (!TabList.on()) return;
         // held open as a screen: drawn there, not twice
         if (Minecraft.getInstance().screen instanceof TabListScreen) {
             ci.cancel();

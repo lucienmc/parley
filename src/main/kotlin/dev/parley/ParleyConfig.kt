@@ -134,9 +134,6 @@ class ParleyConfig {
     /** The Server channel's unread count as a red badge; off, a dim number (red anyway for a teleport request). */
     var serverBadge = false
 
-    /** The player list (Tab) shows ping in ms, favorites and DM partners first, nicks, and how many are online. */
-    var betterTabList = true
-
     /**
      * Players muted, by lowercased name: no toast, sound or red badge for their DMs, and their messages obscured
      * or hidden as [muteMode] says. Nothing of theirs is deleted.

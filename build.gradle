@@ -24,6 +24,9 @@ dependencies {
     // DM history, per account
     include implementation("org.xerial:sqlite-jdbc:3.46.1.3")
 
+    // user scripts (the .js files of config/parley/scripts/), without Java access: see dev.parley.script
+    include implementation("org.mozilla:rhino:1.7.15")
+
     testImplementation platform('org.junit:junit-bom:6.1.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
