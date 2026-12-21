@@ -142,7 +142,7 @@ object UserCards {
 
     /** A card's background: outlined and opaque, as it lies over the messages' text. */
     fun background(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, accent: Int) {
-        if (ChatFrame.inGame()) {
+        if (ChatApp.focused()) {
             Theme.tooltip(g, x, y, w, h)
             return
         }

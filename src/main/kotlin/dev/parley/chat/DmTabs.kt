@@ -209,6 +209,25 @@ object DmTabs {
     private var selected: Tab? = null
     private var isChatOpen = false
 
+    /** Global's own count: it is no tab. */
+    private var globalUnread = 0
+
+    /** The lines in the tab not seen yet, null for Global. */
+    fun unread(tab: Tab?): Int = if (tab == null) globalUnread else tab.unread
+
+    /** The tab read, null for Global. */
+    private fun read(tab: Tab?) {
+        if (tab == null) globalUnread = 0 else tab.unread = 0
+    }
+
+    /** Whether a line of Global's, formatting stripped, is news there: not your own, nor a muted player's. */
+    private fun globalNews(text: String): Boolean {
+        val line = ChatLine.parse(text)
+        if (!belongs(text, false, ServerSenders.isPlayer(line), false, null)) return false
+        val name = line?.username ?: return true
+        return !name.equals(Minecraft.getInstance().user.name, ignoreCase = true) && !isMuted(name)
+    }
+
     /** The line if it is a DM, received or sent; null otherwise. */
     private fun dm(message: Component): ChatLine? {
         if (!Parley.active()) return null
@@ -243,6 +262,7 @@ object DmTabs {
                 if (!tab.regex!!.containsMatchIn(text) || (tab === selected && isChatOpen)) continue
                 if (!isOwn(tab, text)) tab.unread++
             }
+            if (!(isChatOpen && selected() == null) && globalNews(text)) globalUnread++
             return
         }
         // A line a chat-history mod (Chat Patches) put back after a restart: already read, and already in
@@ -300,6 +320,7 @@ object DmTabs {
     internal fun reset() {
         tabs.clear()
         selected = null
+        globalUnread = 0
         customs.forEach { it.unread = 0 }
         ads.unread = 0
         server.unread = 0
@@ -374,7 +395,7 @@ object DmTabs {
      */
     fun select(tab: Tab?) {
         selected = tab
-        tab?.unread = 0
+        read(tab)
         switchChannel(tab)
         refresh()
     }
@@ -423,8 +444,10 @@ object DmTabs {
         return true
     }
 
-    /** Whether the tab's unread count is a red badge: the config's own tabs each say, players unless muted. */
-    fun badge(tab: Tab): Boolean = if (tab.urgent) {
+    /** Whether the tab's unread count stands out, in yellow: the config's own tabs each say, players unless muted; null for Global. */
+    fun badge(tab: Tab?): Boolean = if (tab == null) {
+        Parley.config.globalBadge
+    } else if (tab.urgent) {
         true
     } else if (tab === server) {
         Parley.config.serverBadge
@@ -564,7 +587,7 @@ object DmTabs {
         val was = filtering()
         isChatOpen = open
         // what came while it was closed is read now, on the channel it opens on
-        if (open) selected?.unread = 0
+        if (open) read(selected())
         if (!open) PopupMenu.close()
         if (was != filtering()) refresh()
     }

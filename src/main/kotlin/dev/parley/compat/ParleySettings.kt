@@ -206,7 +206,7 @@ object ParleySettings {
         page("Look", PixelIcon.LOOK) {
             section {
                 choice("Style", ParleyConfig::chatLook, ::look) {
-                    description = "Chat app: columns over the screen, channels on the left, members on the right. Minecraft: " +
+                    description = "Chat app: over the screen, channels on the left, members on the right. Minecraft: " +
                         "the game's own chat, in its place, with tabs over the lines, faces, cards and menus"
                     shownIf = { Parley.config.chatApp }
                     keywords = listOf("theme", "preset", "vanilla", "discord", "integrated", "look")
@@ -220,7 +220,7 @@ object ParleySettings {
                     keywords = listOf("compact", "cozy", "density", "irc")
                 }
                 toggle("Open chat in a window", ParleyConfig::chatWindow) {
-                    description = "In the middle of the screen, the game around it, instead of the whole screen"
+                    description = "Smaller, in the middle of the screen, the game around it not dimmed"
                     shownIf = ::app
                 }
                 slider("Window width", ParleyConfig::chatWindowWidth, 40..100) {
@@ -363,12 +363,15 @@ object ParleySettings {
                     keywords = listOf("color", "colour", "ads", "system")
                 }
             }
-            section("Unread badges") {
+            section("Unread counts in yellow") {
+                toggle("Global", ParleyConfig::globalBadge) {
+                    description = "How many lines came while you were elsewhere, in yellow; off, dim"
+                }
                 toggle("Server", ParleyConfig::serverBadge) {
-                    description = "Its unread count as a red badge; off, a dim number. A teleport request is red anyway"
+                    description = "Its unread count in yellow; off, dim. A teleport request is yellow anyway"
                 }
                 toggle("Spam", ParleyConfig::spamBadge) {
-                    description = "Its unread count as a red badge; off, a dim number"
+                    description = "Its unread count in yellow; off, dim"
                 }
             }
             section("Your channels") {

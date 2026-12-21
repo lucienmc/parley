@@ -134,7 +134,7 @@ class ParleyConfig {
     /** Sending a message (not a command) leaves the chat open for the next. */
     var keepChatOpen = true
 
-    /** The Spam channel's unread count as a red badge; off, a dim number. */
+    /** The Spam channel's unread count in yellow; off, dim. */
     var spamBadge = false
 
     /** How many days the chat's lines are kept on disk; 0 for always. DMs are kept always. */
@@ -147,7 +147,10 @@ class ParleyConfig {
 
     var spamColor = ""
 
-    /** The Server channel's unread count as a red badge; off, a dim number (red anyway for a teleport request). */
+    /** Global's unread count in yellow; off, dim. */
+    var globalBadge = false
+
+    /** The Server channel's unread count in yellow; off, dim (yellow anyway for a teleport request). */
     var serverBadge = false
 
     /**

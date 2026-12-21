@@ -75,7 +75,7 @@ object ChannelPalette {
         val all = ArrayList<Entry>()
         for (tab in DmTabs.order()) {
             val label = if (tab == null) "Global" else if (tab.isCustom) tab.name else DmTabs.label(tab)
-            all += Entry(label, tab, null, tab?.unread ?: 0)
+            all += Entry(label, tab, null, DmTabs.unread(tab))
         }
         // whoever is online and has no tab: only when looked for, there may be hundreds
         if (text.isNotEmpty()) {
@@ -101,9 +101,9 @@ object ChannelPalette {
         return entries
     }
 
-    /** Nothing typed, the list's groups in order: 0 unread, 1 channels, 2 DMs. */
+    /** Nothing typed, the list's groups in order: 0 unread, 1 channels, 2 DMs. Global, nearly always unread, stays with the channels. */
     private fun group(e: Entry): Int = when {
-        e.unread > 0 -> 0
+        e.unread > 0 && e.tab != null -> 0
         !e.isPlayer -> 1
         else -> 2
     }
@@ -200,13 +200,8 @@ object ChannelPalette {
         g.pose().pushPose()
         g.pose().translate(0f, 0f, 400f)
         // the chat dimmed behind it
-        if (game) {
-            Theme.tooltip(g, x, y, w, h)
-        } else {
-            g.fill(fx, fy, fx + fw, fy + fh, 0x80000000.toInt())
-            g.fill(x, y, x + w, y + h, Theme.CARD)
-            g.fill(x, y, x + 2, y + h, Theme.ACCENT)
-        }
+        if (!game) g.fill(0, 0, g.guiWidth(), g.guiHeight(), Theme.alpha(0, 0x80))
+        Theme.tooltip(g, x, y, w, h)
 
         f.place(x + PAD, y + PAD, w - PAD * 2, FIELD_H)
         f.render(g, mx, my, 0f)
@@ -226,7 +221,7 @@ object ChannelPalette {
             val rx1 = x + w - PAD
             val over = mx in rx0 until rx1 && my in ry until ry + ROW
             if (i == picked) {
-                g.fill(rx0, ry, rx1, ry + ROW, Theme.RAISED)
+                Theme.well(g, rx0, ry, rx1 - rx0, ROW)
             } else if (over) {
                 g.fill(rx0, ry, rx1, ry + ROW, Theme.HOVER)
             }
@@ -254,9 +249,9 @@ object ChannelPalette {
         val right = x1 - 5
         var room = right - tx
         // on the right: unread, or that a DM opens
-        if (e.unread > 0 && e.tab != null) {
-            val bw = ChatTabBar.badgeWidth(font, e.unread)
-            ChatTabBar.badge(g, font, e.unread, right - bw, y + 4)
+        if (e.unread > 0) {
+            val bw = font.width(ChatTabBar.badgeText(DmTabs.unread(e.tab)))
+            ChatTabBar.count(g, font, e.tab, right - bw, y + 4)
             room -= bw + 4
         } else if (e.player != null) {
             val hint = "New DM"
@@ -275,7 +270,7 @@ object ChannelPalette {
         for (c in hit) {
             if (c >= label.length) continue
             val cx = tx + font.width(label.substring(0, c))
-            g.fill(cx, y + 13, cx + font.width(label[c].toString()) - 1, y + 14, Theme.ACCENT)
+            g.fill(cx, y + 13, cx + font.width(label[c].toString()) - 1, y + 14, Theme.YELLOW)
         }
     }
 

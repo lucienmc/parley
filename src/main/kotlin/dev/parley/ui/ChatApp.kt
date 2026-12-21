@@ -278,8 +278,11 @@ object ChatApp {
 
     private const val HEADER = ChatFrame.HEADER
 
+    /** The input's box. */
+    private const val FIELD_H = 18
+
     /** The input's strip at the pane's bottom, and room for the length counter at its end. */
-    private const val FIELD = 22
+    private const val FIELD = FIELD_H + ChatFrame.GAP
     private const val COUNTER = 36
     private const val SEARCH_W = 110
     private const val FACE = 16
@@ -568,9 +571,9 @@ object ChatApp {
         return out
     }
 
-    private fun left(): Int = ChatTabBar.sideWidth().let { if (it > 0) it + 1 else 0 }
+    private fun left(): Int = ChatTabBar.sideWidth().let { if (it > 0) it + ChatFrame.GAP else 0 }
 
-    private fun right(width: Int): Int = width - MembersPanel.width(width).let { if (it > 0) it + 1 else 0 }
+    private fun right(width: Int): Int = width - MembersPanel.width(width).let { if (it > 0) it + ChatFrame.GAP else 0 }
 
     /** Where the messages end: over the input's field; in the game's look over the hotbar, as the closed chat's. */
     private fun bottom(height: Int) = height - if (ChatFrame.inGame()) CHAT_BOTTOM else FIELD
@@ -582,7 +585,7 @@ object ChatApp {
     private var moved = false
 
     /** How much higher than vanilla's the completion list goes, to clear the field's frame. */
-    const val SUGGESTIONS_LIFT = 5
+    const val SUGGESTIONS_LIFT = 8
 
     /** Each frame the chat is open, first: its input inside the pane, as wide as it; back where it was without the app. */
     @JvmStatic
@@ -590,9 +593,9 @@ object ChatApp {
         ChatFrame.update(width, height)
         if (ownInput()) {
             // on the screen: the input is the game's widget, drawn and clicked where it is
-            input.x = ChatFrame.x + left() + 12
-            input.y = ChatFrame.y + ChatFrame.h - 15
-            input.width = maxOf(20, right(ChatFrame.w) - left() - 24 - COUNTER)
+            input.x = ChatFrame.x + left() + 6
+            input.y = ChatFrame.y + ChatFrame.h - 13
+            input.width = maxOf(20, right(ChatFrame.w) - left() - 12 - COUNTER)
             moved = true
         } else if (moved) {
             input.x = 4
@@ -604,7 +607,7 @@ object ChatApp {
 
     /** Where the length counter ends: the input field's right, inside it. */
     @JvmStatic
-    fun fieldRight(width: Int): Int = ChatFrame.x + right(ChatFrame.w) - 12
+    fun fieldRight(width: Int): Int = ChatFrame.x + right(ChatFrame.w) - 6
 
     @JvmStatic
     fun render(g: GuiGraphics, font: Font, width: Int, height: Int, mx: Int, my: Int) {
@@ -634,10 +637,9 @@ object ChatApp {
                 g.fill(x0, HEADER, x0 + 2, bottom, ChatFrame.color())
             }
         } else {
-            g.fill(x0, 0, x1, height, ChatFrame.background())
-            // the input's box as the header's are: the channel's color under it while it has the keys
-            g.fill(x0 + 6, height - 19, x1 - 6, height - 3, Theme.FIELD)
-            if (input?.isFocused != false) g.fill(x0 + 6, height - 4, x1 - 6, height - 3, ChatFrame.color())
+            ChatFrame.panel(g, x0, 0, x1, bottom)
+            // the input's box, as the game's text boxes: under the messages, on its own
+            Theme.well(g, x0, height - FIELD_H, x1 - x0, FIELD_H, if (input?.isFocused != false) Theme.TEXT else Theme.EDGE)
         }
         header(g, font, x0, x1, tab, mx, my)
 
@@ -654,7 +656,7 @@ object ChatApp {
         maxScroll = maxOf(0, total - (bottom - top))
         scroll = scroll.coerceIn(0, maxScroll)
 
-        ChatFrame.scissor(g, x0, HEADER, x1, bottom)
+        ChatFrame.scissor(g, if (game) x0 else x0 + 1, HEADER, if (game) x1 else x1 - 1, if (game) bottom else bottom - 1)
         g.pose().pushPose()
         g.pose().translate(x0.toFloat(), bottom.toFloat(), 0f)
         g.pose().scale(textScale, textScale, 1f)
@@ -675,7 +677,7 @@ object ChatApp {
                 flat(g, font, b, x0, ly)
             } else if (b.compact) {
                 // one line each: the time, then the face and name before the text, on its first line
-                Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), x0 + 6f, ly + 1.5f, Theme.FAINT, 0.75f, false)
+                Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), x0 + 6f, ly + 1.5f, Theme.FAINT, 0.75f, true)
                 val sender = m.sender
                 if (b.header && sender != null) {
                     val label = b.name ?: sender
@@ -683,7 +685,7 @@ object ChatApp {
                     Slots.face(g, sender, x0 + COMPACT_FACE, ly, 8)
                     val nameSeq = Component.empty().withStyle(nameStyle(m, sender)).append(NameColors.text(sender, label, m.component)).visualOrderText
                     highlight(g, font, m, 0, label, nx, ly)
-                    g.drawString(font, nameSeq, nx, ly, Theme.TEXT, false)
+                    g.drawString(font, nameSeq, nx, ly, Theme.TEXT, true)
                     drawn += Drawn(m, nameSeq, nx, ly, 0, label)
                     nameHits.add(x0 + COMPACT_FACE, ly, 8, 8) { UserCards.open(sender) }
                     nameHits.add(nx, ly, font.width(label), 9) { UserCards.open(sender) }
@@ -699,24 +701,24 @@ object ChatApp {
                 val name = Component.empty().withStyle(nameStyle(m, sender)).append(NameColors.text(sender, label, m.component))
                 val nameSeq = name.visualOrderText
                 highlight(g, font, m, 0, label, nx, ly + 1)
-                g.drawString(font, nameSeq, nx, ly + 1, Theme.TEXT, false)
+                g.drawString(font, nameSeq, nx, ly + 1, Theme.TEXT, true)
                 drawn += Drawn(m, nameSeq, nx, ly + 1, 0, label)
                 nameHits.add(x0 + 6, ly + 1, FACE, FACE) { UserCards.open(sender) }
                 nameHits.add(nx, ly, font.width(label), 10) { UserCards.open(sender) }
                 senders += intArrayOf(x0 + 6, ly, nx + font.width(label), ly + 10) to sender
                 nx += font.width(label) + 4
                 Vibes.get(sender)?.let { v ->
-                    g.drawString(font, v.mark, nx, ly + 1, v.color, false)
+                    g.drawString(font, v.mark, nx, ly + 1, v.color, true)
                     nx += font.width(v.mark) + 4
                 }
                 m.line?.rank?.let { rank ->
                     val r = ChatFormatting.stripFormatting(rank)!!.replace("[", "").replace("]", "").trim()
                     if (r.isNotEmpty()) {
-                        Theme.big(g, font, r, nx.toFloat(), ly + 2.5f, Theme.FAINT, 0.75f, false)
+                        Theme.big(g, font, r, nx.toFloat(), ly + 2.5f, Theme.FAINT, 0.75f, true)
                         nx += (font.width(r) * 0.75f).toInt() + 4
                     }
                 }
-                Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), nx.toFloat(), ly + 2.5f, Theme.FAINT, 0.75f, false)
+                Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), nx.toFloat(), ly + 2.5f, Theme.FAINT, 0.75f, true)
                 ly += 12
             } else if (m.sender == null) {
                 // the server's lines: a mark where a face would be
@@ -726,13 +728,13 @@ object ChatApp {
             val hoveredBlock = lmx in x0 until right && lmy >= y && lmy < y + b.height - b.top
             if (hoveredBlock && !PopupMenu.isOpen()) g.fill(x0, y + b.gap, right, y + b.height - b.top, Theme.HOVER)
             if (hoveredBlock && !b.header && !b.compact && m.sender != null) {
-                Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), x0 + 4f, ly + 2f, Theme.FAINT, 0.6f, false)
+                Theme.big(g, font, TIME.format(Instant.ofEpochMilli(m.at)), x0 + 4f, ly + 2f, Theme.FAINT, 0.6f, true)
             }
             for ((i, seq) in b.lines.withIndex()) {
                 val text = b.parts[i + 1]
                 val ty = if (b.flat) ly + (LINE - 8) / 2 else ly
                 highlight(g, font, m, i + 1, text, x0 + b.textX, ty)
-                g.drawString(font, seq, x0 + b.textX, ty, Theme.TEXT, b.flat)
+                g.drawString(font, seq, x0 + b.textX, ty, Theme.TEXT, true)
                 drawn += Drawn(m, seq, x0 + b.textX, ly, i + 1, text)
                 ly += LINE
             }
@@ -759,8 +761,8 @@ object ChatApp {
             val text = "▼ Newer messages"
             val w = font.width(text) + 8
             val bx = x1 - w - 6
-            g.fill(bx, bottom - 14, bx + w, bottom - 2, if (game) Theme.TOOLTIP else Theme.ACCENT)
-            g.drawString(font, text, bx + 4, bottom - 12, if (game) Theme.YELLOW else Theme.TEXT, game)
+            g.fill(bx, bottom - 14, bx + w, bottom - 2, Theme.TOOLTIP)
+            g.drawString(font, text, bx + 4, bottom - 12, Theme.YELLOW, true)
         }
         g.pose().popPose()
         if (!PopupMenu.isOpen()) {
@@ -820,7 +822,7 @@ object ChatApp {
             val bx1 = x1 - 6
             g.pose().pushPose()
             g.pose().translate(0f, 0f, 150f)
-            g.fill(bx0, y, bx1, y + PROMPT_H, Theme.CARD)
+            Theme.tooltip(g, bx0, y, bx1 - bx0, PROMPT_H)
             g.fill(bx0, y, bx0 + 2, y + PROMPT_H, p.color)
             var tx = bx0 + 7
             if (p.face != null) {
@@ -836,11 +838,11 @@ object ChatApp {
                 right -= 4
             }
             val room = right - tx - 6
-            g.drawString(font, Theme.fit(font, p.title, room), tx, y + 4, p.color, false)
-            g.drawString(font, Theme.fit(font, p.text, room), tx, y + 15, Theme.TEXT, false)
+            g.drawString(font, Theme.fit(font, p.title, room), tx, y + 4, p.color, true)
+            g.drawString(font, Theme.fit(font, p.text, room), tx, y + 15, Theme.TEXT, true)
             if (p.ms > 0) g.fill(bx0 + 2, y + PROMPT_H - 1, bx0 + 2 + ((bx1 - bx0 - 2) * p.left()).toInt(), y + PROMPT_H, p.color)
             g.pose().popPose()
-            y += PROMPT_H + 3
+            y += PROMPT_H + 5
         }
     }
 
@@ -856,18 +858,14 @@ object ChatApp {
             return
         }
         ChatFrame.headerLine(g, x0, x1)
-        var x = x0 + 8
+        val x = x0 + 7
         if (tab != null && !tab.isCustom) {
-            g.drawString(font, "@", x, 5, Theme.FAINT, false)
-            x += font.width("@") + 3
-            g.drawString(font, DmTabs.label(tab), x, 5, Theme.TEXT, false)
-            x += font.width(DmTabs.label(tab)) + 6
-            val online = DmTabs.isOnline(tab.name)
-            g.fill(x, 8, x + 4, 12, if (online) Theme.GREEN else Theme.FAINT)
+            Slots.face(g, tab.name, x, 5, 8)
+            ChatTabBar.onlineDot(g, x + 6, 11, DmTabs.isOnline(tab.name))
+            g.drawString(font, NameColors.text(tab.name, DmTabs.label(tab), null, Theme.TEXT), x + 13, 5, Theme.TEXT, true)
         } else {
-            g.drawString(font, "#", x, 5, Theme.FAINT, false)
-            x += font.width("#") + 3
-            g.drawString(font, tab?.name ?: "Global", x, 5, Theme.TEXT, false)
+            ChatTabBar.mark(g, font, tab, x, 5, DmTabs.color(tab) ?: Theme.MUTED)
+            g.drawString(font, tab?.name ?: "Global", x + 13, 5, Theme.TEXT, true)
         }
         val box = search ?: return
         val (sx0, sy0, sx1, sy1) = searchBox(x1)

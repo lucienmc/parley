@@ -188,7 +188,7 @@ object ChatTabBar {
     private fun layout(): List<Entry> {
         val out = ArrayList<Entry>()
         var y = ChatFrame.HEADER + 1 - scroll
-        out += Section(y, "CHANNELS", add = true)
+        out += Section(y, "Channels", add = true)
         y += SECTION
         out += Row(y, null, GLOBAL)
         y += ROW
@@ -198,7 +198,7 @@ object ChatTabBar {
         }
         val players = DmTabs.tabs()
         y += 4
-        out += Section(y, "DIRECT MESSAGES · ${players.size}")
+        out += Section(y, "Players · ${players.size}")
         y += SECTION
         for (tab in players) {
             out += Row(y, tab, DmTabs.label(tab))
@@ -241,23 +241,20 @@ object ChatTabBar {
         g.pose().pushPose()
         // over the game's chat lines; with the app there are none, and what the chat draws later goes over it
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
-        g.fill(0, 0, SIDE, bottom, ChatFrame.background())
-        g.fill(0, 0, SIDE, bottom, SIDE_SHADE)
-        // the stripe in the open channel's color
-        g.fill(0, 0, 2, bottom, ChatFrame.color())
+        ChatFrame.panel(g, 0, 0, SIDE, bottom)
         // the server's name and Parley's settings, in the header the columns share; the list scrolls under it
-        g.drawString(font, Theme.fit(font, server(), SIDE - 24), 8, 5, Theme.TEXT, false)
+        g.drawString(font, Theme.fit(font, server(), SIDE - 24), 7, 5, Theme.TEXT, true)
         val overGear = mx >= SIDE - GEAR && mx < SIDE && my >= 0 && my < ChatFrame.HEADER - 1
-        PixelIcon.SETTINGS.draw(g, SIDE - 13, 4, 1, if (overGear) Theme.TEXT else Theme.FAINT)
+        PixelIcon.SETTINGS.draw(g, SIDE - 13, 4, 1, if (overGear) Theme.LIT else Theme.MUTED)
         ChatFrame.headerLine(g, 0, SIDE)
-        ChatFrame.scissor(g, 0, ChatFrame.HEADER, SIDE, bottom)
+        ChatFrame.scissor(g, 0, ChatFrame.HEADER, SIDE, bottom - 1)
         for (e in entries) {
             when (e) {
                 is Section -> {
-                    Theme.big(g, font, e.text, 6f, e.y + 5f, Theme.FAINT, 0.75f, false)
+                    g.drawString(font, e.text, 7, e.y + 3, Theme.FAINT, true)
                     if (e.add) {
                         val over = mx >= SIDE - 14 && mx < SIDE - 2 && my >= e.y + 2 && my < e.y + SECTION
-                        g.drawString(font, "+", SIDE - 11, e.y + 3, if (over) Theme.TEXT else Theme.FAINT, false)
+                        g.drawString(font, "+", SIDE - 11, e.y + 3, if (over) Theme.LIT else Theme.MUTED, true)
                     }
                 }
                 is Row -> row(g, font, e, e.tab === selected, e === hovered)
@@ -271,34 +268,24 @@ object ChatTabBar {
     private fun row(g: GuiGraphics, font: Font, row: Row, open: Boolean, hovered: Boolean) {
         val tab = row.tab
         val y = row.y
-        // the open tab as Pane's picked row: raised, an edge in the accent
-        if (open) {
-            g.fill(2, y, SIDE, y + ROW, Theme.RAISED)
-            g.fill(2, y, 4, y + ROW, ChatFrame.color())
-        } else if (hovered) {
-            g.fill(2, y, SIDE, y + ROW, Theme.HOVER)
-        }
-        val unread = tab != null && tab.unread > 0
+        // the open one as the game's lists show a picked row
+        if (open) Theme.well(g, 3, y - 1, SIDE - 6, ROW + 1)
+        val count = DmTabs.unread(tab)
+        val unread = count > 0
         val player = tab != null && !tab.isCustom
         val color = when {
+            hovered -> Theme.LIT
             // a player in the player list's color, open or not: the badge says what is unread
             player -> NameColors.tab(tab!!.name) ?: Theme.MUTED
             open -> Theme.TEXT
-            unread && tab !== DmTabs.ads && !DmTabs.isChannel(tab) && (tab !== DmTabs.server || tab.urgent) -> Theme.TEXT
+            unread && tab != null && tab !== DmTabs.ads && !DmTabs.isChannel(tab) && (tab !== DmTabs.server || tab.urgent) -> Theme.TEXT
             else -> Theme.MUTED
         }
-        // the count on the right: a red badge, or for Spam and Server, which are rarely news, a dim number
+        // the count on the right: yellow, or dim for Global, always busy, and Spam and Server, rarely news
         var right = SIDE - 6
-        if (tab != null && unread) {
-            if (DmTabs.badge(tab)) {
-                val w = badgeWidth(font, tab.unread)
-                right -= w
-                badge(g, font, tab.unread, right, y + 2)
-            } else {
-                val n = badgeText(tab.unread)
-                right -= font.width(n)
-                g.drawString(font, n, right, y + 2, Theme.FAINT, false)
-            }
+        if (unread) {
+            right -= font.width(badgeText(count))
+            count(g, font, tab, right, y + 2)
             right -= 3
         }
         val textX: Int
@@ -307,20 +294,19 @@ object ChatTabBar {
             if (Parley.config.dmOnlineDots) onlineDot(g, 6 + FACE - 2, y + FACE, DmTabs.isOnline(tab.name))
             textX = 6 + FACE + 5
         } else {
-            // a channel's # in its color, as the stripe of its lines while playing
-            g.drawString(font, "#", 7, y + 2, DmTabs.color(tab) ?: Theme.FAINT, false)
-            textX = 17
+            mark(g, font, tab, 6, y + 2, if (hovered) Theme.LIT else DmTabs.color(tab) ?: Theme.MUTED)
+            textX = 19
         }
         // a favorite: a small yellow star after the name
         val star = player && DmTabs.isFavorite(tab!!)
         val room = right - textX - if (star) font.width(STAR) + 3 else 0
         val label = Theme.fit(font, row.label, room)
         if (player) {
-            g.drawString(font, NameColors.text(tab!!.name, label, null, Theme.MUTED), textX, y + 2, Theme.TEXT, false)
+            g.drawString(font, NameColors.text(tab!!.name, label, null, Theme.MUTED), textX, y + 2, Theme.TEXT, true)
         } else {
-            g.drawString(font, label, textX, y + 2, color, false)
+            g.drawString(font, label, textX, y + 2, color, true)
         }
-        if (star) g.drawString(font, STAR, textX + font.width(label) + 3, y + 2, Theme.GOLD, false)
+        if (star) g.drawString(font, STAR, textX + font.width(label) + 3, y + 2, Theme.GOLD, true)
     }
 
     /** A 3px dot on the face's corner, outlined: green online, grey not. */
@@ -367,10 +353,12 @@ object ChatTabBar {
     private const val BADGE_H = 8
     private const val BADGE_RED = Theme.RED
 
-    /** The sides' shade over the panel: darker than the messages, as Pane's nav column. */
-    const val SIDE_SHADE = 0x40000000
+    internal fun badgeText(n: Int) = if (n > 99) "99+" else n.toString()
 
-    private fun badgeText(n: Int) = if (n > 99) "99+" else n.toString()
+    /** The tab's unread count, null for Global: yellow, or dim as its settings say. */
+    internal fun count(g: GuiGraphics, font: Font, tab: DmTabs.Tab?, x: Int, y: Int) {
+        g.drawString(font, badgeText(DmTabs.unread(tab)), x, y, if (DmTabs.badge(tab)) Theme.YELLOW else Theme.FAINT, true)
+    }
 
     /** As wide as its number, never narrower than tall: one digit sits in a round badge. */
     internal fun badgeWidth(font: Font, n: Int): Int = maxOf(BADGE_H, (font.width(badgeText(n)) * BADGE_SCALE).toInt() + 4)
@@ -449,7 +437,8 @@ object ChatTabBar {
             val open = tab === DmTabs.selected()
             val icon = stripIconWidth(font, tab)
             val name = if (open) font.width(Theme.fit(font, row.label, TAB_LABEL)) + 4 else 0
-            val count = if (tab != null && tab.unread > 0) font.width(badgeText(tab.unread)) + 4 else 0
+            val unread = DmTabs.unread(tab)
+            val count = if (unread > 0) font.width(badgeText(unread)) + 4 else 0
             val w = TAB_PAD * 2 + icon + name + count
             out += StripTab(row, x, w)
             x += w + 1
@@ -469,7 +458,13 @@ object ChatTabBar {
 
     private const val TAB_LABEL = 80
 
-    /** A built-in channel's icon in the strip; null for one that has a letter, or a player, who has a face. */
+    /** A channel's icon or letter at [x], [y], in [color]. */
+    fun mark(g: GuiGraphics, font: Font, tab: DmTabs.Tab?, x: Int, y: Int, color: Int) {
+        val icon = stripIcon(tab)
+        if (icon != null) icon.draw(g, x, y, 1, color) else g.drawString(font, letter(tab!!), x + 1, y, color, true)
+    }
+
+    /** A built-in channel's icon; null for one that has a letter, or a player, who has a face. */
     private fun stripIcon(tab: DmTabs.Tab?): PixelIcon? = when {
         tab == null -> PixelIcon.CHAT
         tab === DmTabs.server -> PixelIcon.SERVERS
@@ -482,7 +477,7 @@ object ChatTabBar {
 
     private fun stripIconWidth(font: Font, tab: DmTabs.Tab?): Int = when {
         stripIcon(tab) != null -> 9
-        tab!!.isCustom -> font.width(letter(tab))
+        tab!!.isCustom -> font.width(letter(tab)) + 1
         else -> FACE
     }
 
@@ -505,11 +500,8 @@ object ChatTabBar {
             if (open) g.fill(t.x, TAB_TOP - 1, t.x + t.w, TAB_TOP, if (tab == null) DmTabs.color(null) ?: Theme.TEXT else ChatFrame.color())
             var x = t.x + TAB_PAD
             val lit = t === hovered
-            val icon = stripIcon(tab)
-            if (icon != null) {
-                icon.draw(g, x, TAB_TOP + 4, 1, if (lit) Theme.LIT else DmTabs.color(tab) ?: if (open) Theme.TEXT else Theme.MUTED)
-            } else if (tab!!.isCustom) {
-                g.drawString(font, letter(tab), x, TAB_TOP + 4, if (lit) Theme.LIT else DmTabs.color(tab) ?: Theme.MUTED, true)
+            if (tab == null || tab.isCustom) {
+                mark(g, font, tab, x, TAB_TOP + 4, if (lit) Theme.LIT else DmTabs.color(tab) ?: if (open) Theme.TEXT else Theme.MUTED)
             } else {
                 Slots.face(g, tab.name, x, TAB_TOP + 4, FACE)
                 if (Parley.config.dmOnlineDots && DmTabs.isOnline(tab.name)) onlineDot(g, x + FACE - 2, TAB_TOP + 4 + FACE - 2, true)
@@ -520,9 +512,7 @@ object ChatTabBar {
                 g.drawString(font, label, x, TAB_TOP + 4, if (lit) Theme.LIT else Theme.TEXT, true)
                 x += font.width(label) + 4
             }
-            if (tab != null && tab.unread > 0) {
-                g.drawString(font, badgeText(tab.unread), x, TAB_TOP + 4, if (DmTabs.badge(tab)) Theme.YELLOW else Theme.FAINT, true)
-            }
+            if (DmTabs.unread(tab) > 0) count(g, font, tab, x, TAB_TOP + 4)
         }
         g.disableScissor()
         // the search, unless its box is there, and Parley's settings
@@ -574,6 +564,10 @@ object ChatTabBar {
         if (tab == null) {
             return listOfNotNull(
                 PopupMenu.Item("Edit Global…", "⚙") { screen?.let { Input.open(ChannelScreen(it, null, global = true)) } },
+                PopupMenu.Item("Unread count in yellow", "●", checked = Parley.config.globalBadge) {
+                    Parley.config.globalBadge = !Parley.config.globalBadge
+                    Parley.config.save()
+                },
                 serverToggle,
                 actionBar,
                 PopupMenu.separator(),
@@ -581,7 +575,7 @@ object ChatTabBar {
             )
         }
         if (tab === DmTabs.server) {
-            val badge = PopupMenu.Item("Unread badge", "●", checked = Parley.config.serverBadge) {
+            val badge = PopupMenu.Item("Unread count in yellow", "●", checked = Parley.config.serverBadge) {
                 Parley.config.serverBadge = !Parley.config.serverBadge
                 Parley.config.save()
             }
@@ -598,7 +592,7 @@ object ChatTabBar {
                 mode("Spam in this channel", ParleyConfig.AdsMode.CHANNEL),
                 mode("Hide spam", ParleyConfig.AdsMode.HIDE),
                 mode("Leave spam in chat", ParleyConfig.AdsMode.OFF),
-                PopupMenu.Item("Unread badge", "●", checked = Parley.config.spamBadge) {
+                PopupMenu.Item("Unread count in yellow", "●", checked = Parley.config.spamBadge) {
                     Parley.config.spamBadge = !Parley.config.spamBadge
                     Parley.config.save()
                 },
@@ -608,7 +602,7 @@ object ChatTabBar {
             val own = tab.custom!!
             return listOf(
                 PopupMenu.Item("Edit channel…", "⚙") { screen?.let { Input.open(ChannelScreen(it, own)) } },
-                PopupMenu.Item("Unread badge", "●", checked = own.badge) {
+                PopupMenu.Item("Unread count in yellow", "●", checked = own.badge) {
                     Parley.config.chatTabs.firstOrNull { it.name == own.name }?.let { it.badge = !it.badge }
                     Parley.config.save()
                     DmTabs.reload(Parley.config)
@@ -670,8 +664,7 @@ object ChatTabBar {
             tab.isCustom -> "Message #${tab.name}"
             else -> "Message @${DmTabs.label(tab)}"
         }
-        // the game's look has no header to say where we are: the channel's color does
-        val color = if (tab != null && ChatFrame.inGame()) ChatFrame.color() else Theme.FAINT
-        g.drawString(font, Theme.fit(font, hint, input.width), input.x, input.y, color, ChatFrame.inGame())
+        val color = if (tab != null && ChatApp.focused()) ChatFrame.color() else Theme.FAINT
+        g.drawString(font, Theme.fit(font, hint, input.width), input.x, input.y, color, ChatApp.focused())
     }
 }

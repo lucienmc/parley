@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.util.Mth
 
 /**
- * Where the open chat app lies: the whole screen, a window in its middle with the game around it, or, in the game's
+ * Where the open chat app lies: most of the screen, a window in its middle with the game around it, or, in the game's
  * look, where the game's own chat is. Its columns
  * are laid out as if it were the screen: drawn translated by [x], [y], given the mouse less those.
  */
@@ -23,7 +23,7 @@ object ChatFrame {
 
     @JvmField var h = 0
 
-    /** Whether it is a window now, not the whole screen. */
+    /** Whether it is a window now, not most of the screen. */
     @JvmStatic
     fun windowed(): Boolean = ChatApp.focused() && Parley.config.chatWindow && !gameLook()
 
@@ -39,9 +39,14 @@ object ChatFrame {
     fun gameBack(fade: Double = 1.0): Int =
         Theme.alpha(0, (255 * Minecraft.getInstance().options.textBackgroundOpacity().get() * fade).toInt().coerceIn(0, 255))
 
-    /** The open chat's background: [Theme.PANEL] as opaque as the settings say. */
-    @JvmStatic
-    fun background(): Int = Theme.alpha(Theme.PANEL, 255 * Parley.config.chatOpacity.coerceIn(0, 100) / 100)
+    /** Between the app's columns, and over its input: the game shows there. */
+    const val GAP = 4
+
+    /** One of the app's columns: black, as opaque as the settings say, in a faint line, as the game's lists over the world. */
+    fun panel(g: GuiGraphics, x0: Int, y0: Int, x1: Int, y1: Int) {
+        g.fill(x0, y0, x1, y1, Theme.alpha(0, 255 * Parley.config.chatOpacity.coerceIn(0, 100) * 4 / 500))
+        if (ChatApp.focused()) g.renderOutline(x0, y0, x1 - x0, y1 - y0, Theme.alpha(Theme.TEXT, 0x30))
+    }
 
     /** Each frame, from the screen's size. */
     @JvmStatic
@@ -58,10 +63,12 @@ object ChatFrame {
             return
         }
         if (!windowed()) {
-            x = 0
-            y = 0
-            w = width
-            h = height
+            // a margin all round, so it lies over the game as its menus do; without the app, the screen
+            val m = if (!ChatApp.focused()) 0 else if (width < 420 || height < 240) 3 else 8
+            x = m
+            y = m
+            w = width - 2 * m
+            h = height - 2 * m
             return
         }
         w = (width * Parley.config.chatWindowWidth.coerceIn(40, 100) / 100).coerceAtLeast(minOf(width, MIN_W))
@@ -79,17 +86,14 @@ object ChatFrame {
         val tab = DmTabs.selected()
         return when {
             tab != null && !tab.isCustom -> Theme.PURPLE
-            else -> DmTabs.color(tab) ?: Theme.ACCENT
+            else -> DmTabs.color(tab) ?: Theme.TEXT
         }
     }
 
-    /** A window's edge, a line around it in the channel's color: inside is the columns', as see-through as the settings say. */
+    /** The game dimmed behind the app, as behind the game's menus; not behind a window or in the game's look. */
     @JvmStatic
     fun background(g: GuiGraphics) {
-        if (!windowed()) return
-        val c = color()
-        g.renderOutline(x - 1, y - 1, w + 2, h + 2, c)
-        g.renderOutline(x - 2, y - 2, w + 4, h + 4, c)
+        if (ChatApp.focused() && !windowed() && !inGame()) g.fill(0, 0, g.guiWidth(), g.guiHeight(), Theme.alpha(0, 0x70))
     }
 
     /** The columns' shared header: as tall in each, the same line under it, their boxes at the same height. */
@@ -99,7 +103,7 @@ object ChatFrame {
 
     /** The line under a column's header, from [x0] to [x1]. */
     @JvmStatic
-    fun headerLine(g: GuiGraphics, x0: Int, x1: Int) = g.fill(x0, HEADER - 1, x1, HEADER, Theme.TRACK)
+    fun headerLine(g: GuiGraphics, x0: Int, x1: Int) = g.fill(x0 + 1, HEADER - 1, x1 - 1, HEADER, Theme.alpha(Theme.TEXT, 0x30))
 
     /** A scissor in the frame's coordinates: the game's own takes the screen's, whatever the pose. */
     fun scissor(g: GuiGraphics, x0: Int, y0: Int, x1: Int, y1: Int) = g.enableScissor(x0 + x, y0 + y, x1 + x, y1 + y)

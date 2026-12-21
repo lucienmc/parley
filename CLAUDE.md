@@ -104,6 +104,10 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
   `MembersPanel` get frame coordinates; cards, menus and the palette work in screen coordinates. `ChatApp` also
   scales its messages by the text size from the pane's bottom left: `sx`/`sy` map the mouse in, `screenX`/`screenY`
   map back out. Scissors take screen coordinates whatever the pose (`ChatFrame.scissor`).
+- **The app's own look** follows the game's menus: black see-through columns (`ChatFrame.panel`) a gap apart over the
+  dimmed game, text with its shadow, the open channel as the game's lists pick a row (`Theme.well`), the input a text
+  box of its own, unread counts yellow, channels by icon or letter (`ChatTabBar.mark`). `Theme.gameLook` is on while the
+  chat app is open, in either look, for the controls Pane draws. No accent, no greys of Pane's.
 - **Layers.** Drawn in this order, later on top: message pane, sidebar, members list, the docked card, the hover
   card, a link's card, the popup menu, the palette. Overlays also translate z (cards, menus and palette 400, the player list 500)
   so depth testing keeps them over anything drawn after them.

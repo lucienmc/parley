@@ -233,8 +233,7 @@ object MembersPanel {
         val hovered = if (PopupMenu.isOpen() || UserCards.covers(mx + ChatFrame.x, my + ChatFrame.y)) null else at(entries, x, wide, height, mx.toDouble(), my.toDouble())
         g.pose().pushPose()
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
-        g.fill(x, 0, width, bottom, ChatFrame.background())
-        g.fill(x, 0, width, bottom, ChatTabBar.SIDE_SHADE)
+        ChatFrame.panel(g, x, 0, width, bottom)
         foldButton(g, font, x, w, wide, mx, my)
         if (wide) ChatFrame.headerLine(g, x, width)
         val box = find
@@ -243,17 +242,18 @@ object MembersPanel {
             box.place(bx0, by0, bx1 - bx0, by1 - by0)
             box.render(g, mx, my, 0f)
         }
-        ChatFrame.scissor(g, x, top(wide), width, bottom)
+        ChatFrame.scissor(g, x, top(wide), width, bottom - 1)
         // each group tinted in its rank's color
         if (Parley.config.membersTint) {
-            for (e in entries) if (e is Section && e.color != null) g.fill(x, e.y, width, e.bottom, Theme.alpha(e.color, 0x16))
+            for (e in entries) if (e is Section && e.color != null) g.fill(x + 1, e.y, width - 1, e.bottom, Theme.alpha(e.color, 0x16))
         }
         for (e in entries) {
             when (e) {
                 is Section -> {
                     val over = !PopupMenu.isOpen() && mx >= x && my >= e.y && my < e.y + e.h
-                    val text = (if (e.folded) "▸ " else "▾ ") + "${e.group} · ${e.count}"
-                    Theme.big(g, font, text, x + 5f, e.y + 5f, if (over) Theme.MUTED else Theme.FAINT, 0.75f, false)
+                    val name = e.group.lowercase().replaceFirstChar { it.uppercase() }
+                    val text = (if (e.folded) "▸ " else "▾ ") + "$name · ${e.count}"
+                    g.drawString(font, Theme.fit(font, text, width - x - 8), x + 4, e.y + 3, if (over) Theme.LIT else e.color ?: Theme.FAINT, true)
                 }
                 is Row -> row(g, font, e, x, w, e === hovered)
             }
@@ -278,8 +278,7 @@ object MembersPanel {
     private fun profile(g: GuiGraphics, font: Font, tab: DmTabs.Tab, x: Int, w: Int, width: Int, bottom: Int, mx: Int, my: Int) {
         g.pose().pushPose()
         if (!ChatApp.focused()) g.pose().translate(0f, 0f, 100f)
-        g.fill(x, 0, width, bottom, ChatFrame.background())
-        g.fill(x, 0, width, bottom, ChatTabBar.SIDE_SHADE)
+        ChatFrame.panel(g, x, 0, width, bottom)
         if (w == PROFILE) {
             val view = UserCards.side(tab.name)
             val h = view.height(font)
@@ -301,7 +300,7 @@ object MembersPanel {
         val over = mx in fx0 until fx1 && my in fy0 until fy1
         if (over) g.fill(fx0, fy0, fx1, fy1, Theme.HOVER)
         val mark = if (wide) "»" else "«"
-        g.drawString(font, mark, (fx0 + fx1 - font.width(mark)) / 2 + 1, (fy0 + fy1 - 8) / 2, if (over) Theme.TEXT else Theme.FAINT, false)
+        g.drawString(font, mark, (fx0 + fx1 - font.width(mark)) / 2 + 1, (fy0 + fy1 - 8) / 2, if (over) Theme.LIT else Theme.MUTED, true)
     }
 
     private fun row(g: GuiGraphics, font: Font, row: Row, x: Int, w: Int, hovered: Boolean) {
@@ -333,7 +332,7 @@ object MembersPanel {
             g.drawString(font, vibe.mark, textX + font.width(fitted) + 3, y + 2, if (m.online) vibe.color else Theme.alpha(vibe.color, 0x70), false)
         }
         if (m.online) {
-            g.drawString(font, NameColors.text(m.name, fitted, null, colors?.first() ?: Theme.TEXT), textX, y + 2, Theme.TEXT, false)
+            g.drawString(font, NameColors.text(m.name, fitted, null, colors?.first() ?: Theme.TEXT), textX, y + 2, Theme.TEXT, true)
         } else {
             g.drawString(font, fitted, textX, y + 2, Theme.alpha(colors?.first() ?: Theme.TEXT, 0x70), false)
         }
