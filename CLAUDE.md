@@ -114,7 +114,7 @@ Brand, design system and conventions: https://claude.ai/artifact/6RqCf1CHdVzaHbA
 - **Channels** have an icon (`ChannelIcon`: one of Pane's or an item) or a letter, and an order (`ChannelOrder`), dragged
   in the sidebar or the strip: a channel opens on letting go, not on the press. The open one's color tints the columns.
 - **Layers.** Drawn in this order, later on top: message pane, sidebar, members list, the docked card, the hover
-  card, a link's card, the popup menu, the palette. Overlays also translate z (cards, menus and palette 400, the player list 500)
+  card, a link's card, the popup menu, the palette. Overlays also translate z (the game's completion list 300, cards, menus and palette 400, the player list 500)
   so depth testing keeps them over anything drawn after them.
 - **Hover doesn't go through.** When the mouse is on a card or the palette is open, the columns below are given a
   far-away mouse (`ChatScreenMixin`, `covered`). Anything new drawn over the columns must be added to that check.
